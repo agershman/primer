@@ -7,6 +7,7 @@ import type { BriefingData, BriefingListItem, FeedbackDelta, TeachingPieceData }
 import { apiGet, apiPost } from "../utils/api";
 import { FeedbackToast } from "./FeedbackToast";
 import { GenerationProgress } from "./GenerationProgress";
+import { PipelineTrace } from "./PipelineTrace";
 import { ScrollTimeline } from "./ScrollTimeline";
 import { TeachingPiece } from "./TeachingPiece";
 import { Toast } from "./Toast";
@@ -503,6 +504,8 @@ function BriefingSection({
               ))}
             </div>
           )}
+
+          <PipelineTrace briefingId={briefing.id} />
         </>
       )}
     </section>
