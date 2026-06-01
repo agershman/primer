@@ -250,21 +250,27 @@ ${sourceContextLines.length > 0 ? "\n" + sourceContextLines.join("\n\n") : ""}`;
     .reduce((sum, b) => sum + b.value.split(/\s+/).length, 0);
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
 
-  const writerResources: Resource[] = (result.resources ?? []).map((r) => ({
-    label: r.label,
-    url: r.url,
-    type: r.type ?? "other",
-  }));
+  // Deduplicate writer resources by URL (the LLM can hallucinate
+  // near-identical entries) and cap at 5 curated + 5 web = 10 total.
+  const seenUrls = new Set<string>();
+  const writerResources: Resource[] = [];
+  for (const r of result.resources ?? []) {
+    if (!r.url || seenUrls.has(r.url)) continue;
+    seenUrls.add(r.url);
+    writerResources.push({ label: r.label, url: r.url, type: r.type ?? "other" });
+    if (writerResources.length >= 5) break;
+  }
 
   // Append public sources the writer consulted via `web_search` during
   // drafting. The reader sees these alongside writer-curated resources;
   // the `web` type makes them visually distinct in `ResourceList`.
-  // De-duplicate against URLs the writer already cited so we don't
-  // double-list the same page.
-  const seenUrls = new Set(writerResources.map((r) => r.url));
   const webResources: Resource[] = (webSearchResults ?? [])
     .filter((w) => w.url && !seenUrls.has(w.url))
-    .map((w) => ({ label: w.title || w.url, url: w.url, type: "web" as const }));
+    .slice(0, 5)
+    .map((w) => {
+      seenUrls.add(w.url);
+      return { label: w.title || w.url, url: w.url, type: "web" as const };
+    });
 
   return {
     title: result.title,
