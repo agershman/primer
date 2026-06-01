@@ -77,7 +77,7 @@ briefingExtraRoutes.get("/briefing/:id/pipeline", async (c) => {
 
   const briefing = await c.env.DB.prepare(
     `SELECT id, status, briefing_date, created_at, updated_at, generated_at,
-            work_context_sources, metadata, models_used, redundant_drafts
+            work_context_sources, metadata, models_used, redundant_drafts, last_heartbeat
      FROM briefings WHERE id = ? AND user_id = ?`,
   )
     .bind(briefingId, user.userId)
@@ -92,6 +92,7 @@ briefingExtraRoutes.get("/briefing/:id/pipeline", async (c) => {
       metadata: string | null;
       models_used: string | null;
       redundant_drafts: string | null;
+      last_heartbeat: string | null;
     }>();
 
   if (!briefing) {
@@ -119,15 +120,17 @@ briefingExtraRoutes.get("/briefing/:id/pipeline", async (c) => {
       metadata: string | null;
     }>();
 
-  const steps = (timings.results ?? []).map((t) => ({
-    stepKey: t.step_key,
-    startedAt: t.started_at,
-    finishedAt: t.finished_at,
-    durationMs: t.duration_ms,
-    itemsProcessed: t.items_processed,
-    modelUsed: t.model_used,
-    metadata: t.metadata ? JSON.parse(t.metadata) : null,
-  }));
+  const steps = (timings.results ?? [])
+    .filter((t) => t.finished_at !== "")
+    .map((t) => ({
+      stepKey: t.step_key,
+      startedAt: t.started_at,
+      finishedAt: t.finished_at,
+      durationMs: t.duration_ms,
+      itemsProcessed: t.items_processed,
+      modelUsed: t.model_used,
+      metadata: t.metadata ? JSON.parse(t.metadata) : null,
+    }));
 
   // Adjacent step: kept (discovered) + dropped (near-miss) items.
   // `near_misses` already exposes the exclusion reason; `discovered_items`
@@ -184,6 +187,18 @@ briefingExtraRoutes.get("/briefing/:id/pipeline", async (c) => {
 
   const briefingMetadata = JSON.parse(briefing.metadata || "{}");
 
+  // Detect tombstone rows — steps that started but never finished (finished_at = '').
+  // These indicate the worker died mid-step.
+  const tombstoneRow = (timings.results ?? []).find((t) => t.finished_at === "");
+  const deadStep = tombstoneRow
+    ? {
+        stepKey: tombstoneRow.step_key,
+        startedAt: tombstoneRow.started_at,
+        elapsedBeforeDeath: tombstoneRow.started_at ? Date.now() - new Date(tombstoneRow.started_at).getTime() : null,
+        lastHeartbeat: briefing.last_heartbeat,
+      }
+    : null;
+
   return c.json({
     briefingId: briefing.id,
     status: briefing.status,
@@ -194,6 +209,7 @@ briefingExtraRoutes.get("/briefing/:id/pipeline", async (c) => {
     workContextSources: JSON.parse(briefing.work_context_sources || "[]"),
     modelsUsed: JSON.parse(briefing.models_used || "{}"),
     redundantDrafts: parseRedundantDrafts(briefing.redundant_drafts),
+    deadStep,
     finalize: {
       reason: briefingMetadata.reason ?? null,
       conceptsExtracted: briefingMetadata.conceptsExtracted ?? null,

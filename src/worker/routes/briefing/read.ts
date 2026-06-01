@@ -146,7 +146,7 @@ briefingReadRoutes.get("/briefing/status", async (c) => {
   const today = todayFor(user);
 
   const briefing = await c.env.DB.prepare(
-    "SELECT status, generated_at, created_at, updated_at, metadata, cancel_requested FROM briefings WHERE user_id = ? AND briefing_date = ?",
+    "SELECT status, generated_at, created_at, updated_at, metadata, cancel_requested, last_heartbeat FROM briefings WHERE user_id = ? AND briefing_date = ?",
   )
     .bind(user.userId, today)
     .first<{
@@ -156,6 +156,7 @@ briefingReadRoutes.get("/briefing/status", async (c) => {
       updated_at: string;
       metadata: string;
       cancel_requested: number;
+      last_heartbeat: string | null;
     }>();
 
   const metadata = briefing?.metadata ? JSON.parse(briefing.metadata) : {};
@@ -183,7 +184,9 @@ briefingReadRoutes.get("/briefing/status", async (c) => {
   };
 
   const updatedAtIso = toIso(briefing?.updated_at);
-  const stuck = briefing ? isZombie(briefing.status, briefing.updated_at, briefing.metadata) : false;
+  const stuck = briefing
+    ? isZombie(briefing.status, briefing.updated_at, briefing.metadata, briefing.last_heartbeat)
+    : false;
 
   return c.json({
     status: briefing?.status === "generating" ? "generating" : (briefing?.status ?? "idle"),

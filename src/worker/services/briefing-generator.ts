@@ -74,11 +74,11 @@ import {
 import { extractConcepts } from "./concept-extractor.js";
 import { type ClassificationResult, classifyDraft, findCandidatePredecessors } from "./continuation-classifier.js";
 import { runDecayJob } from "./depth-manager.js";
-import { type FocusScorerCandidate, scoreCandidatesAgainstFocus } from "./focus-scorer.js";
+import { type FocusScoreResult, type FocusScorerCandidate, scoreCandidatesAgainstFocus } from "./focus-scorer.js";
 import { generateQuiz } from "./quiz-assessor.js";
 import { filterSlackByRelevance } from "./slack-relevance-filter.js";
 import { generateTeachingPiece } from "./teaching-generator.js";
-import { recordTiming } from "./timing.js";
+import { recordTiming, startTiming } from "./timing.js";
 
 // Re-export shared helpers + types so existing callers continue to
 // import them from this module's path. The implementations live in
@@ -194,6 +194,7 @@ export async function generateDailyBriefing(
     // step (and one per teaching piece) into briefing_timings; aggregations
     // live in /api/analytics/*.
     let stepStart = Date.now();
+    let stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "work_context", startedAt: stepStart });
     await updateProgress(db, briefingId, "work_context", "Fetching Linear issues…");
 
     // Step 1: Fetch active work context via registered source providers
@@ -294,6 +295,7 @@ export async function generateDailyBriefing(
       startedAt: stepStart,
       itemsProcessed: workContext.length,
       metadata: { providers: providerStats },
+      timingId: stepTimingId ?? undefined,
     });
 
     // Step 1.5: Slack relevance filter — drop banter / off-topic chatter
@@ -305,6 +307,7 @@ export async function generateDailyBriefing(
     const slackInputCount = workContext.filter((i) => i.type === "slack_thread").length;
     if (slackInputCount > 0) {
       stepStart = Date.now();
+      stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "slack_filter", startedAt: stepStart });
       await updateProgress(
         db,
         briefingId,
@@ -359,6 +362,7 @@ export async function generateDailyBriefing(
         startedAt: stepStart,
         itemsProcessed: filterResult.totalSlackCount,
         modelUsed: filterResult.modelUsed,
+        timingId: stepTimingId ?? undefined,
         metadata: {
           totalSlackCount: filterResult.totalSlackCount,
           keptSlackCount: filterResult.keptSlackCount,
@@ -386,6 +390,7 @@ export async function generateDailyBriefing(
     const batchSize = 15;
     const estimatedBatches = Math.max(1, Math.ceil(workContext.length / batchSize));
     stepStart = Date.now();
+    stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "concepts", startedAt: stepStart });
     await updateProgress(
       db,
       briefingId,
@@ -469,6 +474,7 @@ export async function generateDailyBriefing(
       startedAt: stepStart,
       itemsProcessed: extractionStep.data.newConceptIds.length + extractionStep.data.existingConceptIds.length,
       modelUsed: conceptExtractionSpec.model,
+      timingId: stepTimingId ?? undefined,
       metadata: {
         workContextItems: workContext.length,
         newConceptIds: extractionStep.data.newConceptIds.length,
@@ -513,6 +519,7 @@ export async function generateDailyBriefing(
     await runDecayJob(db, userId);
 
     stepStart = Date.now();
+    stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "adjacent", startedAt: stepStart });
     const feedSummary = await summarizeFeedSources(db);
     await updateProgress(
       db,
@@ -614,6 +621,7 @@ export async function generateDailyBriefing(
       startedAt: stepStart,
       itemsProcessed: adjacentStep.data.relevant.length + adjacentStep.data.nearMisses.length,
       modelUsed: adjacentScoringSpec.model,
+      timingId: stepTimingId ?? undefined,
       metadata: {
         relevant: adjacentStep.data.relevant.length,
         nearMisses: adjacentStep.data.nearMisses.length,
@@ -622,6 +630,7 @@ export async function generateDailyBriefing(
     });
 
     stepStart = Date.now();
+    stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "selecting", startedAt: stepStart });
     await updateProgress(db, briefingId, "selecting", "Selecting teaching targets...");
 
     // Step 6: Select teaching targets
@@ -872,7 +881,7 @@ export async function generateDailyBriefing(
     // Use the candidate's `conceptId` when present; for adjacent items
     // without a matched concept, fall back to a synthetic key built
     // from the candidate's array index so we can still re-rank them.
-    let focusScores = new Map<string, number>();
+    let focusScores = new Map<string, FocusScoreResult>();
     if (focusStatement && focusStatement.trim().length > 0 && candidates.length > 0) {
       const scorerInputs: FocusScorerCandidate[] = candidates.map((c, i) => ({
         id: c.conceptId || `__cand_${i}__`,
@@ -887,7 +896,11 @@ export async function generateDailyBriefing(
       // Missing scores default to 0.5 (neutral) so unscored candidates
       // don't get penalized to the bottom of their priority tier when
       // the LLM returns a partial response.
-      return focusScores.get(key) ?? 0.5;
+      return focusScores.get(key)?.score ?? 0.5;
+    };
+    const focusReasonFor = (c: TeachingTarget, i: number): string => {
+      const key = c.conceptId || `__cand_${i}__`;
+      return focusScores.get(key)?.reason ?? "";
     };
 
     // Apply selection constraints. On the additive-refresh path the
@@ -930,6 +943,7 @@ export async function generateDailyBriefing(
       depthScore: number;
       sourceType: string;
       focusScore: number;
+      focusReason: string;
       selected: boolean;
       droppedReason: string | null;
     };
@@ -944,6 +958,7 @@ export async function generateDailyBriefing(
         depthScore: c.depthScore,
         sourceType: c.sourceType,
         focusScore: focusScoreFor(c, indexed[i].i),
+        focusReason: focusReasonFor(c, indexed[i].i),
         selected: false,
         droppedReason: null,
       };
@@ -1033,6 +1048,7 @@ export async function generateDailyBriefing(
       stepKey: "selecting",
       startedAt: stepStart,
       itemsProcessed: selected.length,
+      timingId: stepTimingId ?? undefined,
       metadata: {
         candidates: candidates.length,
         outcomes: candidateOutcomes,
@@ -1041,6 +1057,7 @@ export async function generateDailyBriefing(
 
     stepStart = Date.now();
     const piecesStart = Date.now();
+    stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "generating_pieces", startedAt: stepStart });
     await updateProgress(db, briefingId, "generating_pieces", `Writing ${selected.length} teaching pieces…`);
 
     // Step 7: Generate teaching pieces (2 at a time for speed). On an
@@ -1381,10 +1398,12 @@ export async function generateDailyBriefing(
       startedAt: piecesStart,
       itemsProcessed: position,
       modelUsed: teachingPieceSpec.model,
+      timingId: stepTimingId ?? undefined,
       metadata: { selected: selected.length, generated: position },
     });
 
     stepStart = Date.now();
+    stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "quiz", startedAt: stepStart });
     await updateProgress(db, briefingId, "quiz", "Generating calibration quiz...");
 
     // Step 8: Generate calibration quiz for lowest-depth concept.
@@ -1460,7 +1479,7 @@ export async function generateDailyBriefing(
           nm.url,
           nm.source,
           nm.relevanceScore,
-          `Score ${nm.relevanceScore.toFixed(2)} below threshold 0.4`,
+          nm.reason || `Score ${nm.relevanceScore.toFixed(2)} below threshold 0.4`,
         ),
       );
       await db.batch(nearMissStatements);
@@ -1473,9 +1492,11 @@ export async function generateDailyBriefing(
       startedAt: stepStart,
       itemsProcessed: lowestDepthTarget?.conceptId ? 1 : 0,
       modelUsed: quizGenerationSpec.model,
+      timingId: stepTimingId ?? undefined,
     });
 
     stepStart = Date.now();
+    stepTimingId = await startTiming(db, { briefingId, userId, stepKey: "finishing", startedAt: stepStart });
     await updateProgress(db, briefingId, "finishing", "Finishing up...");
 
     // Greeting + work-context summary used to be generated here via a
@@ -1493,6 +1514,7 @@ export async function generateDailyBriefing(
       stepKey: "finishing",
       startedAt: stepStart,
       itemsProcessed: null,
+      timingId: stepTimingId ?? undefined,
     });
 
     // Finalize briefing.

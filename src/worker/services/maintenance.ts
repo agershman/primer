@@ -53,7 +53,36 @@ export async function runMaintenanceJob(
 
   await pruneOldBriefingContent(db, userId, retentionDays);
 
+  await pruneTimingMetadata(db, userId);
+
   await compactChatThreads(db, userId, env);
+}
+
+/**
+ * Two-tier timing pruning to keep D1 storage bounded:
+ *   - >30 days old: null out the verbose metadata JSON blobs (keep the
+ *     timing skeleton: step key, duration, model)
+ *   - >90 days old: delete timing rows entirely
+ */
+async function pruneTimingMetadata(db: D1Database, userId: string): Promise<void> {
+  // Tier 1: strip metadata from rows older than 30 days
+  await db
+    .prepare(
+      `UPDATE briefing_timings SET metadata = NULL
+       WHERE user_id = ? AND metadata IS NOT NULL
+         AND created_at < datetime('now', '-30 days')`,
+    )
+    .bind(userId)
+    .run();
+
+  // Tier 2: delete rows older than 90 days entirely
+  await db
+    .prepare(
+      `DELETE FROM briefing_timings
+       WHERE user_id = ? AND created_at < datetime('now', '-90 days')`,
+    )
+    .bind(userId)
+    .run();
 }
 
 async function compactDepthHistory(db: D1Database, userId: string, retentionDays: number): Promise<void> {

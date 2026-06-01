@@ -85,11 +85,22 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
   const today = todayFor(user);
 
   const existing = await db
-    .prepare("SELECT id, status, updated_at, metadata FROM briefings WHERE user_id = ? AND briefing_date = ?")
+    .prepare(
+      "SELECT id, status, updated_at, metadata, last_heartbeat FROM briefings WHERE user_id = ? AND briefing_date = ?",
+    )
     .bind(user.userId, today)
-    .first<{ id: string; status: string; updated_at: string; metadata: string | null }>();
+    .first<{
+      id: string;
+      status: string;
+      updated_at: string;
+      metadata: string | null;
+      last_heartbeat: string | null;
+    }>();
 
-  if (existing?.status === "generating" && !isZombie(existing.status, existing.updated_at, existing.metadata)) {
+  if (
+    existing?.status === "generating" &&
+    !isZombie(existing.status, existing.updated_at, existing.metadata, existing.last_heartbeat)
+  ) {
     return c.json({ status: "generating", pollUrl: "/api/briefing/status" }, 202);
   }
 
