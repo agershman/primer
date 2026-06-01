@@ -190,16 +190,12 @@ export function PipelineTrace({ briefingId }: PipelineTraceProps) {
     <>
       <div className="mt-6 pt-4 border-t border-border-subtle">
         <button
+          type="button"
           onClick={() => setOpen(true)}
           className="font-mono text-[11px] text-text-faint hover:text-text-dim transition-colors min-h-[36px] flex items-center gap-1.5"
         >
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" className="opacity-60">
-            <path
-              d="M2 4h12M2 8h12M2 12h8"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
+            <path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
           Pipeline trace
         </button>
@@ -213,7 +209,12 @@ export function PipelineTrace({ briefingId }: PipelineTraceProps) {
             aria-modal="true"
             aria-label="Pipeline trace"
             onClick={() => setOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+            }}
           >
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: stopPropagation on modal content panel */}
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard escape handled on parent dialog */}
             <div
               className="w-full max-w-[960px] rounded-xl bg-bg border border-border shadow-2xl overflow-hidden"
               onClick={(e) => e.stopPropagation()}
@@ -222,11 +223,10 @@ export function PipelineTrace({ briefingId }: PipelineTraceProps) {
               <div className="flex items-center justify-between px-5 py-3 border-b border-border-subtle bg-surface">
                 <div className="flex items-center gap-3">
                   <h2 className="font-display text-sm font-semibold text-text-primary">Pipeline Trace</h2>
-                  {data && (
-                    <StatusBadge status={data.status} hasDead={!!data.deadStep} />
-                  )}
+                  {data && <StatusBadge status={data.status} hasDead={!!data.deadStep} />}
                 </div>
                 <button
+                  type="button"
                   onClick={() => setOpen(false)}
                   className="text-text-faint hover:text-text-primary transition-colors p-1"
                   aria-label="Close"
@@ -328,9 +328,7 @@ function TraceBody({ data }: { data: PipelineResponse }) {
           )}
           {data.finalize.reason && <SummaryChip label="Reason" value={data.finalize.reason} tone="warn" />}
         </div>
-        {Object.keys(data.modelsUsed).length > 0 && (
-          <ModelsByOperation modelsUsed={data.modelsUsed} />
-        )}
+        {Object.keys(data.modelsUsed).length > 0 && <ModelsByOperation modelsUsed={data.modelsUsed} />}
       </TraceSectionFrame>
 
       {/* ── Dead step indicator ── */}
@@ -358,7 +356,10 @@ function TraceBody({ data }: { data: PipelineResponse }) {
         <TraceSectionFrame label="Per-Piece Detail">
           <ul className="space-y-2">
             {data.pieces.map((p, i) => (
-              <li key={p.id} className="font-ui text-xs flex flex-wrap items-center gap-3 py-1.5 border-b border-border-subtle last:border-0">
+              <li
+                key={p.id}
+                className="font-ui text-xs flex flex-wrap items-center gap-3 py-1.5 border-b border-border-subtle last:border-0"
+              >
                 <span className="font-mono text-[10px] text-text-faint w-4">{i + 1}</span>
                 <span className="text-text-secondary flex-1 min-w-0 truncate">{p.title}</span>
                 <SourceTag value={p.sourceType} />
@@ -378,7 +379,8 @@ function TraceBody({ data }: { data: PipelineResponse }) {
       {data.redundantDrafts.length > 0 && (
         <TraceSectionFrame label="Drafts Dropped as Redundant">
           <p className="font-ui text-[10px] text-text-faint mb-3">
-            These topics were considered but the AI determined they overlap with recent pieces — no new claims or movement justified a fresh write.
+            These topics were considered but the AI determined they overlap with recent pieces — no new claims or
+            movement justified a fresh write.
           </p>
           <ul className="space-y-3">
             {data.redundantDrafts.map((d, i) => (
@@ -417,19 +419,28 @@ function DeadStepIndicator({ deadStep }: { deadStep: DeadStep }) {
           </span>
         )}
       </p>
-      {heartbeatAgo && (
-        <p className="font-mono text-[10px] text-text-faint mt-1">Last heartbeat: {heartbeatAgo} ago</p>
-      )}
+      {heartbeatAgo && <p className="font-mono text-[10px] text-text-faint mt-1">Last heartbeat: {heartbeatAgo} ago</p>}
     </div>
   );
 }
 
-function StepSection({ stepKey, rows, data, isLast }: { stepKey: string; rows: PipelineStep[]; data: PipelineResponse; isLast?: boolean }) {
+function StepSection({
+  stepKey,
+  rows,
+  data,
+  isLast,
+}: {
+  stepKey: string;
+  rows: PipelineStep[];
+  data: PipelineResponse;
+  isLast?: boolean;
+}) {
   // For fanout steps (×N runs), find the most recent row WITH metadata.
   // Rows are sorted by started_at ascending, so scan backwards.
   const findMetaRow = (rs: PipelineStep[]) => {
     for (let i = rs.length - 1; i >= 0; i--) {
-      if (rs[i].metadata && Object.keys(rs[i].metadata!).length > 0) return rs[i];
+      const meta = rs[i].metadata;
+      if (meta && Object.keys(meta).length > 0) return rs[i];
     }
     return null;
   };
@@ -489,9 +500,7 @@ function StepRow({
   return (
     <div className="relative pl-6">
       {/* Vertical rail */}
-      {!isLast && (
-        <div className="absolute left-[7px] top-[14px] bottom-0 w-px bg-border-subtle" />
-      )}
+      {!isLast && <div className="absolute left-[7px] top-[14px] bottom-0 w-px bg-border-subtle" />}
       {/* Step node */}
       <div
         className="absolute left-0 top-[5px] w-[15px] h-[15px] rounded-full border-2 bg-bg"
@@ -522,7 +531,15 @@ function StepRow({
   );
 }
 
-function StepMetaDetail({ stepKey, meta, data }: { stepKey: string; meta: Record<string, unknown>; data: PipelineResponse }) {
+function StepMetaDetail({
+  stepKey,
+  meta,
+  data,
+}: {
+  stepKey: string;
+  meta: Record<string, unknown>;
+  data: PipelineResponse;
+}) {
   switch (stepKey) {
     case "work_context": {
       const providers = (meta.providers as ProviderStat[] | undefined) ?? [];
@@ -759,9 +776,7 @@ function SelectingDetail({ meta }: { meta: Record<string, unknown> }) {
                 {o.droppedReason && (
                   <span className="text-text-faint">— {DROP_REASON_LABELS[o.droppedReason] ?? o.droppedReason}</span>
                 )}
-                {o.focusReason && !o.droppedReason && (
-                  <span className="text-text-faint italic">— {o.focusReason}</span>
-                )}
+                {o.focusReason && !o.droppedReason && <span className="text-text-faint italic">— {o.focusReason}</span>}
               </li>
             ))}
           </ul>
@@ -794,9 +809,7 @@ function TeachingPieceFanout({ rows }: { rows: PipelineStep[] }) {
                 {continuation.predecessor_title && (
                   <span>predecessor: &ldquo;{continuation.predecessor_title}&rdquo;</span>
                 )}
-                {continuation.reason && (
-                  <span className="italic"> — {continuation.reason}</span>
-                )}
+                {continuation.reason && <span className="italic"> — {continuation.reason}</span>}
               </div>
             )}
           </li>
@@ -836,52 +849,13 @@ function StepDetailWrapper({ children }: { children: React.ReactNode }) {
   const childArray = Array.isArray(children) ? children : [children];
   const hasContent = childArray.some((c) => c !== null && c !== undefined && c !== false);
   if (!hasContent) return <div className="pb-3" />;
-  return (
-    <div className="ml-1 pl-3 border-l border-border-subtle/50 pb-4 mt-1">
-      {children}
-    </div>
-  );
+  return <div className="ml-1 pl-3 border-l border-border-subtle/50 pb-4 mt-1">{children}</div>;
 }
 
 function TraceSectionFrame({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-border-subtle p-4">
       <h3 className="font-mono text-[11px] text-text-faint uppercase tracking-wider mb-3">{label}</h3>
-      {children}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  count,
-  meta,
-  modelUsed,
-  children,
-}: {
-  title: string;
-  count?: number;
-  meta?: string;
-  modelUsed?: string | null;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="flex items-center gap-2 flex-wrap">
-        {modelUsed && (
-          <span
-            className="w-2 h-2 rounded-full shrink-0"
-            style={{ backgroundColor: modelColor(modelUsed) }}
-            title={modelUsed}
-          />
-        )}
-        <h3 className="font-display text-sm text-text-primary">{title}</h3>
-        {count !== undefined && <span className="font-mono text-[10px] text-text-faint">× {count}</span>}
-        {meta && <span className="font-mono text-[10px] text-text-faint">{meta}</span>}
-        {modelUsed && (
-          <span className="font-mono text-[10px] text-text-dim">{shortModelName(modelUsed)}</span>
-        )}
-      </div>
       {children}
     </div>
   );
@@ -933,10 +907,7 @@ function ModelsByOperation({ modelsUsed }: { modelsUsed: Record<string, string> 
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
       {entries.map(([operation, model]) => (
         <div key={operation} className="flex items-center gap-2 font-mono text-[10px]">
-          <span
-            className="w-2 h-2 rounded-full shrink-0"
-            style={{ backgroundColor: modelColor(model) }}
-          />
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: modelColor(model) }} />
           <span className="text-text-faint">{MODEL_OPERATION_LABELS[operation] ?? operation}:</span>
           <span className="text-text-secondary font-medium">{shortModelName(model)}</span>
         </div>
