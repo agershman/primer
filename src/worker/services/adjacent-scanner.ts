@@ -24,6 +24,7 @@ interface ScoredItem {
   source: string;
   relevanceScore: number;
   relevanceConcepts: string[];
+  reason?: string;
 }
 
 interface ScanResult {
@@ -236,8 +237,8 @@ ${aboutBlock}${focusBlock}${filterBlock}
 Score each item from 0.0 to 1.0 based on how relevant it is to the person's active concepts AND their stated focus / persona above.
 Higher scores for items that directly address concepts they're working with or learning, AND that match the user's focus and background.
 
-Return JSON: { "scores": [{"index": 0, "score": 0.7, "concepts": ["concept-name-1"]}] }
-Only include items with score >= 0.25. Omit items below that threshold entirely.`;
+Return JSON: { "scores": [{"index": 0, "score": 0.7, "concepts": ["concept-name-1"], "reason": "short phrase explaining relevance"}] }
+Only include items with score >= 0.25. Omit items below that threshold entirely. Keep reasons under 15 words.`;
 
     const itemList = bucket.items
       .map(
@@ -249,7 +250,7 @@ Only include items with score >= 0.25. Omit items below that threshold entirely.
 
     try {
       const { result, usage } = await llm.generateJson<{
-        scores: Array<{ index: number; score: number; concepts: string[] }>;
+        scores: Array<{ index: number; score: number; concepts: string[]; reason?: string }>;
       }>({ spec, system, user: userMessage });
 
       await recordTokenUsage(db, userId, "adjacent_scoring", spec, usage);
@@ -265,6 +266,7 @@ Only include items with score >= 0.25. Omit items below that threshold entirely.
           source: item.source,
           relevanceScore: scored.score,
           relevanceConcepts: scored.concepts,
+          reason: scored.reason,
         };
 
         if (scored.score >= 0.4) {

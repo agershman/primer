@@ -50,11 +50,18 @@ function defaultFocusScoringSpec(): ModelSpec {
     : { provider: "anthropic", model: DEFAULT_MODELS.focusScoring };
 }
 
+export interface FocusScoreResult {
+  score: number;
+  reason: string;
+}
+
 /**
  * Score each candidate's relevance to the user's current focus statement.
  *
- * Returns a Map<candidateId, score>. Candidates the LLM didn't score
- * are omitted — caller chooses the fallback (typical: 0.5 neutral).
+ * Returns a Map<candidateId, FocusScoreResult>. Each entry carries both
+ * the numeric score and a short LLM-generated reason explaining the
+ * relevance decision. Candidates the LLM didn't score are omitted —
+ * caller chooses the fallback (typical: 0.5 neutral, no reason).
  *
  * Fails open: an LLM/parse error produces an empty Map and a logged
  * warning. The caller's downstream sort still works, just without the
@@ -68,7 +75,7 @@ export async function scoreCandidatesAgainstFocus(
   focusStatement: string,
   candidates: FocusScorerCandidate[],
   modelSpec?: ModelSpec,
-): Promise<Map<string, number>> {
+): Promise<Map<string, FocusScoreResult>> {
   if (!focusStatement.trim() || candidates.length === 0) {
     return new Map();
   }
@@ -95,24 +102,24 @@ Score each candidate from 0.0 to 1.0:
 
 Be discerning — most candidates should NOT be 1.0. Reserve high scores for clear intersections.
 
-Return JSON: { "scores": [{"index": 0, "score": 0.8}, ...] }
-Include EVERY candidate by index. Omit nothing.`;
+Return JSON: { "scores": [{"index": 0, "score": 0.8, "reason": "short phrase explaining the relevance decision"}, ...] }
+Include EVERY candidate by index. Omit nothing. Keep reasons under 15 words.`;
 
   const userMessage = `CANDIDATES:\n${candidateLines}`;
 
   try {
     const { result, usage } = await llm.generateJson<{
-      scores: Array<{ index: number; score: number }>;
+      scores: Array<{ index: number; score: number; reason?: string }>;
     }>({ spec, system, user: userMessage });
 
     await recordTokenUsage(db, userId, "focus_scoring", spec, usage);
 
-    const map = new Map<string, number>();
+    const map = new Map<string, FocusScoreResult>();
     for (const scored of result.scores ?? []) {
       const candidate = candidates[scored.index];
       if (!candidate) continue;
       const clamped = Math.max(0, Math.min(1, scored.score));
-      map.set(candidate.id, clamped);
+      map.set(candidate.id, { score: clamped, reason: scored.reason ?? "" });
     }
     return map;
   } catch (err) {
