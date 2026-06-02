@@ -13,11 +13,13 @@ related:
 
 **Possible causes:**
 - The cron trigger didn't fire. Check Cloudflare Workers dashboard for cron execution logs.
+- The cron string in `wrangler.api.toml` doesn't match the handler's expected value (they must be identical — `"0 5 * * *"`).
 - The `ANTHROPIC_API_KEY` is missing or invalid. Hit `/api/health` to check integration status.
 - You've exceeded the monthly budget cap (`BUDGET_CAP_MONTHLY`). Check `/api/stats` for `monthlySpend` vs `budgetCap`.
 - There are no work signals to generate from (no Linear issues, Slack activity, or incidents in the scan window).
+- The worker died mid-generation (CPU limit, network timeout). Check the **Generation details** panel on the most recent briefing page — if a dead-step indicator appears, it shows exactly where the pipeline stalled.
 
-**Fix:** Click **Generate now** at the top of the feed (or call `POST /api/briefing/generate`). Check the response for specific errors.
+**Fix:** Click **Generate now** at the top of the feed (or call `POST /api/briefing/generate`). Check the response for specific errors. If the pipeline keeps dying at the same step, check worker logs via `wrangler tail`.
 
 ## Empty run — "Nothing new surfaced" toast
 
@@ -64,7 +66,9 @@ related:
 
 **Symptom:** The progress panel shows a step has been active for far longer than normal (many minutes or more). Cancel has no apparent effect. You see a warning banner: "Briefing generation is stuck — no progress for Ns".
 
-**Why this happens:** A server-side work unit (usually an external API call — an LLM provider, Linear, Slack, or feed fetch) has hung. Primer's generator writes progress on every step transition — if the server hasn't written for more than **3 minutes**, the `/api/briefing/status` endpoint flags the run as `stuck: true` and the UI surfaces a **Force stop** button.
+**Why this happens:** A server-side work unit (usually an external API call — an LLM provider, Linear, Slack, or feed fetch) has hung. Primer's generator writes a `last_heartbeat` on every step transition — if the server hasn't written for more than **3 minutes**, the `/api/briefing/status` endpoint flags the run as `stuck: true` and the UI surfaces a **Force stop** button.
+
+**Diagnosing after the fact:** Open the **Generation details** panel on the failed/stuck briefing. If the worker died mid-step, you'll see a red "dead step indicator" showing exactly which step it was on and when the last heartbeat was received. The pipeline trace also shows completed steps with their durations, so you can tell whether the issue was a slow source fetch (40s+ on Slack), a hung LLM call, or something else.
 
 **Fix:** Click **Force stop**. This calls `POST /api/briefing/reset`, which deletes today's briefing row unconditionally — no cooperative cancellation required. Afterwards, trigger a fresh generation.
 

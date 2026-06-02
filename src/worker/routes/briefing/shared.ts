@@ -30,13 +30,23 @@ export const BRIEFING_NOTIFICATION_KIND = "briefing_generation";
 
 // A briefing is "zombie" when it's marked generating but hasn't written a
 // metadata update in a while. The generator calls updateProgress on every
-// pipeline transition, so a long silence means the worker died mid-run or a
-// hung fetch is blocking cancellation. We let callers recover from this
-// state without waiting for the generator to come back.
-export function isZombie(status: string, updatedAt: string | null, metadata?: string | null): boolean {
+// pipeline transition (which also sets last_heartbeat), so a long silence
+// means the worker died mid-run or a hung fetch is blocking cancellation.
+// We let callers recover from this state without waiting for the generator
+// to come back.
+export function isZombie(
+  status: string,
+  updatedAt: string | null,
+  metadata?: string | null,
+  lastHeartbeat?: string | null,
+): boolean {
   if (status !== "generating") return false;
-  if (!updatedAt) return false;
-  const updated = new Date(updatedAt).getTime();
+
+  // Prefer last_heartbeat (set by every updateProgress call) over
+  // updated_at which can lag behind step transitions.
+  const referenceTime = lastHeartbeat || updatedAt;
+  if (!referenceTime) return false;
+  const updated = new Date(referenceTime).getTime();
   if (Number.isNaN(updated)) return false;
   const elapsed = Date.now() - updated;
 

@@ -25,6 +25,7 @@ interface BriefingRow {
   metadata: string | null;
   models_used: string | null;
   redundant_drafts: string | null;
+  last_heartbeat: string | null;
 }
 
 interface TimingRow {
@@ -88,7 +89,7 @@ class FakeD1 {
       bind(...params: unknown[]) {
         return {
           async first<T>(): Promise<T | null> {
-            if (normalized.startsWith("SELECT id, status, briefing_date, created_at, updated_at, generated_at,")) {
+            if (normalized.includes("SELECT id, status, briefing_date, created_at, updated_at, generated_at,")) {
               const [briefingId, userId] = params as [string, string];
               const row = db.briefings.find((b) => b.id === briefingId && b.user_id === userId);
               return (row ?? null) as T | null;
@@ -193,6 +194,7 @@ describe("GET /api/briefing/:id/pipeline", () => {
       metadata: "{}",
       models_used: "{}",
       redundant_drafts: null,
+      last_heartbeat: null,
     });
     const { status } = await fetchJson(app, db, "/api/briefing/brf_other/pipeline");
     expect(status).toBe(404);
@@ -228,6 +230,7 @@ describe("GET /api/briefing/:id/pipeline", () => {
           reason: "covers the same topic",
         },
       ]),
+      last_heartbeat: "2026-05-15T05:04:50Z",
     });
 
     db.timings.push(
@@ -357,5 +360,61 @@ describe("GET /api/briefing/:id/pipeline", () => {
     const pieces = body.pieces as Array<{ id: string; title: string }>;
     expect(pieces).toHaveLength(1);
     expect(pieces[0]).toMatchObject({ id: "tp_1", title: "First piece" });
+  });
+
+  it("surfaces deadStep when a tombstone timing row exists (finished_at = '')", async () => {
+    db.briefings.push({
+      id: "brf_stuck",
+      user_id: "user_1",
+      status: "failed",
+      briefing_date: "2026-05-16",
+      created_at: "2026-05-16T05:00:00Z",
+      updated_at: "2026-05-16T05:02:30Z",
+      generated_at: null,
+      work_context_sources: "[]",
+      metadata: JSON.stringify({ step: "generating_pieces", stepLabel: "Writing pieces…" }),
+      models_used: "{}",
+      redundant_drafts: null,
+      last_heartbeat: "2026-05-16T05:02:20Z",
+    });
+
+    db.timings.push(
+      {
+        briefing_id: "brf_stuck",
+        user_id: "user_1",
+        step_key: "work_context",
+        started_at: "2026-05-16T05:00:00Z",
+        finished_at: "2026-05-16T05:00:40Z",
+        duration_ms: 40000,
+        items_processed: 5,
+        model_used: null,
+        metadata: null,
+      },
+      {
+        briefing_id: "brf_stuck",
+        user_id: "user_1",
+        step_key: "generating_pieces",
+        started_at: "2026-05-16T05:01:00Z",
+        finished_at: "",
+        duration_ms: 0,
+        items_processed: null,
+        model_used: null,
+        metadata: null,
+      },
+    );
+
+    const { status, body } = await fetchJson(app, db, "/api/briefing/brf_stuck/pipeline");
+    expect(status).toBe(200);
+
+    // Tombstone row should not appear in normal steps
+    const steps = body.steps as Array<{ stepKey: string }>;
+    expect(steps.map((s) => s.stepKey)).toEqual(["work_context"]);
+
+    // deadStep should be populated
+    const dead = body.deadStep as { stepKey: string; startedAt: string; lastHeartbeat: string | null };
+    expect(dead).not.toBeNull();
+    expect(dead.stepKey).toBe("generating_pieces");
+    expect(dead.startedAt).toBe("2026-05-16T05:01:00Z");
+    expect(dead.lastHeartbeat).toBe("2026-05-16T05:02:20Z");
   });
 });

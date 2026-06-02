@@ -38,7 +38,7 @@ class FakeD1 {
                 : null) as T | null;
             }
 
-            if (normalized.startsWith("SELECT status, generated_at, created_at, updated_at, metadata, cancel_requested FROM briefings")) {
+            if (normalized.startsWith("SELECT status, generated_at, created_at, updated_at, metadata, cancel_requested") && normalized.includes("FROM briefings")) {
               const [userId, date] = params as [string, string];
               const row = db.briefings.find((b) => b.user_id === userId && b.briefing_date === date);
               return (row
@@ -49,6 +49,7 @@ class FakeD1 {
                     updated_at: row.updated_at,
                     metadata: row.metadata,
                     cancel_requested: row.cancel_requested,
+                    last_heartbeat: row.updated_at,
                   }
                 : null) as T | null;
             }

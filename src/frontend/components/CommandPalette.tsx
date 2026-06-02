@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useIsAdmin } from "../hooks/useCurrentUser";
+import { useDemoMode } from "../hooks/useDemoMode";
 import { type FontSize, useFontSize } from "../hooks/useFontSize";
 import { useTheme } from "../hooks/useTheme";
 import { dispatchPrimerEvent, onPrimerEvent, primerEventName } from "../lib/events";
@@ -81,6 +82,7 @@ export function CommandPalette() {
   const listRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
+  const { isDemoMode, toggle: toggleDemo } = useDemoMode();
   const { mode: theme, setMode: setTheme } = useTheme();
   const { size: fontSize, setSize: setFontSize } = useFontSize();
   const helpPages = useMemo(() => getAllHelpPages(), []);
@@ -192,6 +194,19 @@ export function CommandPalette() {
       action: () => {
         dispatchPrimerEvent("open-shortcuts");
         close();
+      },
+    });
+
+    items.push({
+      id: "action-toggle-demo",
+      label: isDemoMode ? "Exit demo mode" : "Enter demo mode",
+      category: "Actions",
+      hint: isDemoMode ? "active — showing sample data" : "show pre-made sample data",
+      keywords: ["demo", "kiosk", "presentation", "sample"],
+      action: () => {
+        toggleDemo();
+        close();
+        window.location.reload();
       },
     });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { recordTiming, measureStep } from "../../src/worker/services/timing";
+import { recordTiming, startTiming, measureStep } from "../../src/worker/services/timing";
 
 interface InsertedRow {
   id: string;
@@ -14,50 +14,96 @@ interface InsertedRow {
   metadata: string | null;
 }
 
+interface UpdatedRow {
+  timingId: string;
+  finished_at: string;
+  duration_ms: number;
+  items_processed: number | null;
+  model_used: string | null;
+  metadata: string | null;
+}
+
 class FakeD1 {
   public rows: InsertedRow[] = [];
+  public updates: UpdatedRow[] = [];
 
-  prepare(_sql: string) {
-    const rows = this.rows;
+  prepare(sql: string) {
+    const db = this;
+    const normalized = sql.replace(/\s+/g, " ").trim();
+    const isUpdate = normalized.startsWith("UPDATE briefing_timings");
     return {
       bind(...params: unknown[]) {
         return {
           async run() {
-            const [
-              id,
-              briefing_id,
-              user_id,
-              step_key,
-              started_at,
-              finished_at,
-              duration_ms,
-              items_processed,
-              model_used,
-              metadata,
-            ] = params as [
-              string,
-              string,
-              string,
-              string,
-              string,
-              string,
-              number,
-              number | null,
-              string | null,
-              string | null,
-            ];
-            rows.push({
-              id,
-              briefing_id,
-              user_id,
-              step_key,
-              started_at,
-              finished_at,
-              duration_ms,
-              items_processed,
-              model_used,
-              metadata,
-            });
+            if (isUpdate) {
+              const [finished_at, duration_ms, items_processed, model_used, metadata, timingId] = params as [
+                string,
+                number,
+                number | null,
+                string | null,
+                string | null,
+                string,
+              ];
+              db.updates.push({ timingId, finished_at, duration_ms, items_processed, model_used, metadata });
+            } else if (params.length === 5) {
+              // startTiming tombstone INSERT — only 5 bound params;
+              // finished_at='', duration_ms=0, rest NULL are SQL literals.
+              const [id, briefing_id, user_id, step_key, started_at] = params as [
+                string,
+                string,
+                string,
+                string,
+                string,
+              ];
+              db.rows.push({
+                id,
+                briefing_id,
+                user_id,
+                step_key,
+                started_at,
+                finished_at: "",
+                duration_ms: 0,
+                items_processed: null,
+                model_used: null,
+                metadata: null,
+              });
+            } else {
+              const [
+                id,
+                briefing_id,
+                user_id,
+                step_key,
+                started_at,
+                finished_at,
+                duration_ms,
+                items_processed,
+                model_used,
+                metadata,
+              ] = params as [
+                string,
+                string,
+                string,
+                string,
+                string,
+                string,
+                number,
+                number | null,
+                string | null,
+                string | null,
+              ];
+              db.rows.push({
+                id,
+                briefing_id,
+                user_id,
+                step_key,
+                started_at,
+                finished_at,
+                duration_ms,
+                items_processed,
+                model_used,
+                metadata,
+              });
+            }
             return { success: true };
           },
         };
@@ -141,6 +187,71 @@ describe("recordTiming", () => {
         startedAt: Date.now(),
       }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("startTiming", () => {
+  it("inserts a tombstone row with empty finished_at and duration_ms = 0", async () => {
+    const startedAt = Date.now();
+    const id = await startTiming(db as unknown as D1Database, {
+      briefingId: "brf_x",
+      userId: "usr_x",
+      stepKey: "work_context",
+      startedAt,
+    });
+    expect(id).toMatch(/^bt_/);
+    expect(db.rows).toHaveLength(1);
+    const r = db.rows[0];
+    expect(r.briefing_id).toBe("brf_x");
+    expect(r.step_key).toBe("work_context");
+    expect(r.finished_at).toBe("");
+    expect(r.duration_ms).toBe(0);
+    expect(r.items_processed).toBeNull();
+    expect(r.metadata).toBeNull();
+  });
+
+  it("returns null on failure without throwing", async () => {
+    const failingDb = {
+      prepare() {
+        return {
+          bind() {
+            return { async run() { throw new Error("D1 down"); } };
+          },
+        };
+      },
+    } as unknown as D1Database;
+
+    const id = await startTiming(failingDb, {
+      briefingId: "brf_x",
+      userId: "usr_x",
+      stepKey: "concepts",
+      startedAt: Date.now(),
+    });
+    expect(id).toBeNull();
+  });
+});
+
+describe("recordTiming with timingId (UPDATE path)", () => {
+  it("updates an existing row when timingId is provided", async () => {
+    await recordTiming(db as unknown as D1Database, {
+      briefingId: "brf_x",
+      userId: "usr_x",
+      stepKey: "concepts",
+      startedAt: 1000,
+      finishedAt: 3000,
+      itemsProcessed: 7,
+      modelUsed: "claude-haiku-4-5-20251001",
+      metadata: { foo: "bar" },
+      timingId: "bt_existing123",
+    });
+    expect(db.rows).toHaveLength(0);
+    expect(db.updates).toHaveLength(1);
+    const u = db.updates[0];
+    expect(u.timingId).toBe("bt_existing123");
+    expect(u.duration_ms).toBe(2000);
+    expect(u.items_processed).toBe(7);
+    expect(u.model_used).toBe("claude-haiku-4-5-20251001");
+    expect(JSON.parse(u.metadata!)).toEqual({ foo: "bar" });
   });
 });
 

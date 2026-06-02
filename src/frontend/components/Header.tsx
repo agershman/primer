@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCurrentUser } from "../hooks/useCurrentUser";
+import { useDemoMode } from "../hooks/useDemoMode";
 import { type FontSize, useFontSize } from "../hooks/useFontSize";
 import { useSettings } from "../hooks/useSettings";
 import { useTheme } from "../hooks/useTheme";
@@ -407,9 +408,71 @@ function AvatarMenu({
             <GearIcon />
             <span className="font-ui text-xs font-medium text-text-primary">Settings</span>
           </button>
+
+          {/* Demo mode toggle */}
+          <DemoModeMenuItem onClose={() => setOpen(false)} />
         </div>
       )}
     </div>
+  );
+}
+
+function DemoBadge() {
+  const { isDemoMode } = useDemoMode();
+  if (!isDemoMode) return null;
+  return (
+    <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-accent-dim text-accent border border-accent/30 uppercase tracking-wider">
+      Demo
+    </span>
+  );
+}
+
+function DemoModeMenuItem({ onClose }: { onClose: () => void }) {
+  const { isDemoMode, toggle } = useDemoMode();
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        toggle();
+        onClose();
+        window.location.reload();
+      }}
+      className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover transition-colors border-t border-border-subtle"
+    >
+      <span className="w-4 h-4 flex items-center justify-center text-text-dim">
+        {isDemoMode ? (
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path
+              d="M2 8h12M8 2v12"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              transform="rotate(45 8 8)"
+            />
+          </svg>
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
+            <path
+              d="M6 7l1.5 1.5L10 6"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+      </span>
+      <span className="font-ui text-xs font-medium text-text-primary">
+        {isDemoMode ? "Exit demo mode" : "Demo mode"}
+      </span>
+      {isDemoMode && (
+        <span className="ml-auto font-mono text-[9px] px-1.5 py-0.5 rounded bg-accent-dim text-accent border border-accent/30 uppercase">
+          Active
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -570,6 +633,7 @@ export function Header() {
           {/* Visual breathing room separating utility actions from
               the identity / account menu — subtle, no literal divider
               line, just a slightly wider gap. */}
+          <DemoBadge />
           {user && (
             <div className="ml-1.5">
               <AvatarMenu

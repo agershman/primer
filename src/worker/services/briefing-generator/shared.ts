@@ -104,7 +104,9 @@ export async function updateProgress(
 ) {
   await checkCancelled(db, briefingId);
   await db
-    .prepare("UPDATE briefings SET metadata = ?, updated_at = datetime('now') WHERE id = ?")
+    .prepare(
+      "UPDATE briefings SET metadata = ?, last_heartbeat = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+    )
     .bind(
       JSON.stringify({
         step,

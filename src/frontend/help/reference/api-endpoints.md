@@ -24,6 +24,7 @@ Both manual generation (`POST /api/briefing/generate`) and the scheduled cron tr
 | `POST` | `/api/briefing/reset` | Force-delete today's briefing row regardless of status — escape hatch for zombied generations. Returns `{ok: true, deleted: boolean}` |
 | `GET` | `/api/briefing/:id/near-misses` | Get near-miss items for a briefing |
 | `GET` | `/api/briefing/:id/work-context` | Get work context sources for a briefing |
+| `GET` | `/api/briefing/:id/pipeline` | Full pipeline trace for a briefing — returns `steps` (per-step timings with `stepKey`, `startedAt`, `finishedAt`, `durationMs`, `itemsProcessed`, `modelUsed`, and arbitrary `metadata` including model reasoning), `nearMisses` (with `exclusionReason`), `discovered` items, `pieces` summary, `modelsUsed` grid, `redundantDrafts`, and `deadStep` (non-null when the worker died mid-generation — includes `stepKey`, `startedAt`, `lastHeartbeat`). Powers the "Generation details" panel. |
 
 ## Pieces
 

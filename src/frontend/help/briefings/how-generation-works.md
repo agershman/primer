@@ -136,8 +136,20 @@ Every generated teaching piece shows the model used at the bottom (e.g. "Generat
 
 To keep briefing generation fast even as your work context grows, Primer processes concepts in parallel batches (15 items per batch) during concept extraction. This means a briefing over 60+ Linear/Slack items completes in seconds rather than minutes.
 
+## Pipeline Trace (Generation Details)
+
+Every briefing — whether successful, partial, or failed — exposes a **Generation details** panel at the bottom of the briefing page. Click the disclosure triangle to see:
+
+- **Timeline waterfall** — a Gantt-chart visualization of how long each step took, with hover tooltips showing model used, items processed, and start offsets.
+- **Source providers** — per-source fetch results (items fetched, errors, sample titles).
+- **Concept selection** — which candidates were selected vs. dropped, with the LLM's reasoning for each focus-relevance score.
+- **Continuation classifier** — per-piece verdicts (NOVEL, ADDITIVE, REDUNDANT) with explanations.
+- **Dead-step indicator** — if the worker died mid-generation, a red alert shows which step it was on and when the last heartbeat was received. This is the key diagnostic for "it ran forever and never finished" — you can see exactly where it stalled.
+
+The trace data is retained for **30 days** (verbose metadata) and **90 days** (timing skeleton). After that, the Sunday maintenance job prunes it to keep D1 storage bounded.
+
 ## Scheduling
 
-Briefings generate automatically via cron at **05:00 UTC, every day**, with the briefing's calendar `briefing_date` stamped using the user's stored timezone (see [Timezones and "today"](#timezones-and-today)). A Sunday maintenance job runs at **03:00 UTC** to handle concept decay, retention sweeps, and reaping stuck notifications. You can also trigger an on-demand run at any time via the **Generate now** action at the top of the feed — useful after a particularly active day or when you want fresh content. Generate now is additive: it appends any new pieces to the log, never replaces what's already there.
+Briefings generate automatically via cron at **05:00 UTC, every day**, with the briefing's calendar `briefing_date` stamped using the user's stored timezone (see [Timezones and "today"](#timezones-and-today)). A Sunday maintenance job runs at **03:00 UTC** to handle concept decay, retention sweeps, timing metadata pruning, and reaping stuck notifications. You can also trigger an on-demand run at any time via the **Generate now** action at the top of the feed — useful after a particularly active day or when you want fresh content. Generate now is additive: it appends any new pieces to the log, never replaces what's already there.
 
 If a given day has nothing worth surfacing — no new work signals, no adjacent reading material, no decaying concepts — the generator finalizes the briefing row with zero teaching pieces and a structured `metadata.reason` (`no_candidates`). The `/briefing/today` endpoint promotes that as `noContentReason`. The frontend reads this on the completion of an on-demand run and surfaces it as a quiet toast (plus the existing bell notification) rather than replacing the feed — the user's prior content stays put. Failure paths (`all_pieces_failed`, `monthly_budget_exceeded`) surface as a negative-tone toast on the same completion event.

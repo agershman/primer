@@ -76,7 +76,7 @@ describe("cancel storage model", () => {
   it("status endpoint surfaces cancelRequested for the UI", async () => {
     const src = await readSrc("src/worker/routes/briefing.ts");
     expect(src).toMatch(/cancelRequested:/);
-    expect(src).toMatch(/cancel_requested FROM briefings/);
+    expect(src).toMatch(/cancel_requested.*FROM briefings/);
   });
 
   it("the teaching-piece loop has a mid-step cancel checkpoint", async () => {

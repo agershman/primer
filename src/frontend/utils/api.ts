@@ -17,6 +17,29 @@
 const API_BASE = "/api";
 
 /**
+ * Demo mode interception. When active, apiGet returns static fixtures
+ * instead of hitting the real backend. Reads directly from localStorage
+ * (same source of truth as DemoModeProvider) so it works outside of
+ * React component context.
+ */
+function isDemoModeActive(): boolean {
+  try {
+    return localStorage.getItem("primer:demo-mode") === "1";
+  } catch {
+    return false;
+  }
+}
+
+let demoResolver: ((method: string, path: string) => unknown | null) | null = null;
+
+async function loadDemoResolver() {
+  if (demoResolver) return demoResolver;
+  const mod = await import("../demo/index.js");
+  demoResolver = mod.resolveDemoResponse;
+  return demoResolver;
+}
+
+/**
  * Browser-detected IANA timezone, lazily resolved on first call. The
  * `Intl.DateTimeFormat().resolvedOptions().timeZone` lookup is fast
  * but not free, and we'd otherwise pay it on every API call.
@@ -74,11 +97,13 @@ function resolvePath(path: string): string {
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  // Retry network-level failures (TypeError from fetch — DNS, dropped
-  // connection, mobile browser tearing down an in-flight request when
-  // the page backgrounds). GET is safe to retry; the worker is the
-  // source of truth, so a second attempt just re-reads. POSTs are
-  // intentionally not retried here — non-idempotent side effects.
+  if (isDemoModeActive()) {
+    const resolve = await loadDemoResolver();
+    const data = resolve("GET", path);
+    if (data !== null) return data as T;
+    return {} as T;
+  }
+
   const maxRetries = 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -100,6 +125,13 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  if (isDemoModeActive()) {
+    const resolve = await loadDemoResolver();
+    const data = resolve("POST", path);
+    if (data !== null) return data as T;
+    return { ok: true } as T;
+  }
+
   const maxRetries = 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const res = await fetch(resolvePath(path), {
@@ -110,8 +142,6 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
     if (res.ok) {
       return res.json() as Promise<T>;
     }
-    // 503 during local dev often means wrangler restarted mid-request.
-    // Retry after a short delay to let the worker come back up.
     if (res.status === 503 && attempt < maxRetries) {
       await new Promise((r) => setTimeout(r, 1500));
       continue;
@@ -123,6 +153,7 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export async function apiPut<T>(path: string, body: unknown): Promise<T> {
+  if (isDemoModeActive()) return { ok: true } as T;
   const res = await fetch(resolvePath(path), {
     method: "PUT",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -136,6 +167,7 @@ export async function apiPut<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  if (isDemoModeActive()) return { ok: true } as T;
   const res = await fetch(resolvePath(path), {
     method: "PATCH",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -149,6 +181,7 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiDelete<T = void>(path: string): Promise<T> {
+  if (isDemoModeActive()) return { ok: true } as unknown as T;
   const res = await fetch(resolvePath(path), {
     method: "DELETE",
     headers: authHeaders(),

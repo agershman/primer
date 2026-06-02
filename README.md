@@ -116,7 +116,7 @@ Each daily briefing passes through a multi-step pipeline. At the start of every 
 7. **Generate calibration quiz** — Target the concept most in need of calibration; framing calibrated against About
 8. **Store briefing** — Write everything to D1
 
-Briefings generate automatically at **05:00 UTC weekdays** via cron, with each briefing's `briefing_date` stamped using the user's stored timezone (see [Timezones](dev-docs/usage.md#timezones) in the usage guide). A Sunday maintenance job (**03:00 UTC**) handles concept decay, retention sweeps, and reaping stuck notifications. Manual generation is available from the refresh button next to the date on the briefing page.
+Briefings generate automatically at **05:00 UTC every day** via cron, with each briefing's `briefing_date` stamped using the user's stored timezone (see [Timezones](dev-docs/usage.md#timezones) in the usage guide). A Sunday maintenance job (**03:00 UTC**) handles concept decay, retention sweeps, timing metadata pruning, and reaping stuck notifications. Manual generation is available from the refresh button next to the date on the briefing page.
 
 During generation, the UI shows a step-by-step progress timeline with granular details — you can see each Linear ticket being read, Slack threads being searched, and concepts being extracted in real time. The timeline includes an adaptive ETA based on your historical briefing durations, and teaching pieces appear progressively as they're built (you don't wait for the full pipeline to finish).
 

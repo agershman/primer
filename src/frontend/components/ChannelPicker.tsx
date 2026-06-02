@@ -17,10 +17,21 @@ export function ChannelPicker({ channels, selected, onChange }: ChannelPickerPro
   }, [channels, filter]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const channelIdSet = useMemo(() => new Set(channels.map((c) => c.id)), [channels]);
+
+  // Channels that are selected but no longer appear in the API response
+  // (archived, deleted, or permissions revoked).
+  const staleIds = useMemo(() => selected.filter((id) => !channelIdSet.has(id)), [selected, channelIdSet]);
 
   const toggle = (channel: SlackChannel) => {
     const next = selectedSet.has(channel.id) ? selected.filter((id) => id !== channel.id) : [...selected, channel.id];
     const names = next.map((id) => channels.find((c) => c.id === id)?.name ?? id);
+    onChange(next, names);
+  };
+
+  const removeStale = (id: string) => {
+    const next = selected.filter((sid) => sid !== id);
+    const names = next.map((sid) => channels.find((c) => c.id === sid)?.name ?? sid);
     onChange(next, names);
   };
 
@@ -50,7 +61,24 @@ export function ChannelPicker({ channels, selected, onChange }: ChannelPickerPro
       </div>
 
       <div className="max-h-[300px] overflow-y-auto rounded-md border border-border-subtle">
-        {filtered.length === 0 ? (
+        {/* Stale channels (archived/removed) — shown at top so user can remove them */}
+        {staleIds.map((id) => (
+          <div
+            key={id}
+            className="flex items-center gap-2.5 px-3 py-2 bg-negative-dim/10 border-b border-border-subtle min-h-[44px]"
+          >
+            <input
+              type="checkbox"
+              checked={true}
+              onChange={() => removeStale(id)}
+              className="h-4 w-4 rounded border-border accent-accent shrink-0"
+            />
+            <span className="flex-1 min-w-0 truncate font-ui text-xs text-text-secondary">#{id}</span>
+            <span className="font-ui text-[10px] text-negative shrink-0">archived / removed</span>
+          </div>
+        ))}
+
+        {filtered.length === 0 && staleIds.length === 0 ? (
           <p className="px-3 py-4 text-center font-ui text-xs text-text-dim">No channels found</p>
         ) : (
           filtered.map((channel) => {

@@ -7,6 +7,7 @@ import type { BriefingData, BriefingListItem, FeedbackDelta, TeachingPieceData }
 import { apiGet, apiPost } from "../utils/api";
 import { FeedbackToast } from "./FeedbackToast";
 import { GenerationProgress } from "./GenerationProgress";
+import { PipelineTrace } from "./PipelineTrace";
 import { ScrollTimeline } from "./ScrollTimeline";
 import { TeachingPiece } from "./TeachingPiece";
 import { Toast } from "./Toast";
@@ -99,6 +100,7 @@ export function BriefingFeed() {
   // toast. The bell notification is fired server-side regardless.
   // We watch only the tick — re-running on every outcome state
   // change would double-fire toast + refetch on a single completion.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional — watching only the tick counter to avoid double-fire
   useEffect(() => {
     if (generation.completionTick === 0) return;
     fetchPage(true);
@@ -112,7 +114,6 @@ export function BriefingFeed() {
       } else if (outcome.kind === "failed") {
         setToast({ message: copyForFailure(outcome.reason), tone: "negative" });
       }
-      // "added" runs need no toast — the new pieces are their own ack.
       generation.clearOutcome();
     }
   }, [generation.completionTick]);
@@ -321,6 +322,7 @@ function FeedActionBar({ generating, cancelling, onGenerate }: FeedActionBarProp
     <div className="mb-6 flex items-center justify-between gap-3">
       <h1 className="font-display text-xl sm:text-2xl font-medium text-text-primary">Your briefings</h1>
       <button
+        type="button"
         onClick={onGenerate}
         disabled={generating || cancelling}
         className="font-ui text-sm font-medium text-accent bg-accent-dim hover:bg-accent/20 rounded-md px-3 py-2 transition-colors min-h-[40px] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
@@ -503,6 +505,8 @@ function BriefingSection({
               ))}
             </div>
           )}
+
+          <PipelineTrace briefingId={briefing.id} />
         </>
       )}
     </section>
