@@ -443,12 +443,24 @@ function DemoModeMenuItem({ onClose }: { onClose: () => void }) {
       <span className="w-4 h-4 flex items-center justify-center text-text-dim">
         {isDemoMode ? (
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-            <path d="M2 8h12M8 2v12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" transform="rotate(45 8 8)" />
+            <path
+              d="M2 8h12M8 2v12"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              transform="rotate(45 8 8)"
+            />
           </svg>
         ) : (
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
             <rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M6 7l1.5 1.5L10 6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M6 7l1.5 1.5L10 6"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         )}
       </span>

@@ -1,18 +1,9 @@
+import { DEMO_ANALYTICS_BRIEFINGS, DEMO_ANALYTICS_CONCEPTS, DEMO_ANALYTICS_COST } from "./analytics";
+import { DEMO_BRIEFING_LIST, DEMO_DATES_RESPONSE, DEMO_STATUS, getDemoBriefingByDate } from "./briefings";
+import { DEMO_CONCEPT_RELATIONS, DEMO_CONCEPTS } from "./concepts";
 import { DEMO_ME } from "./me";
-import {
-  DEMO_DATES_RESPONSE,
-  DEMO_BRIEFING_LIST,
-  getDemoBriefingByDate,
-  DEMO_STATUS,
-} from "./briefings";
-import { DEMO_CONCEPTS, DEMO_CONCEPT_RELATIONS } from "./concepts";
-import {
-  DEMO_ANALYTICS_COST,
-  DEMO_ANALYTICS_BRIEFINGS,
-  DEMO_ANALYTICS_CONCEPTS,
-} from "./analytics";
-import { getDemoPipeline } from "./pipeline";
 import { DEMO_NOTIFICATIONS } from "./notifications";
+import { getDemoPipeline } from "./pipeline";
 
 function dateStr(daysAgo: number): string {
   const d = new Date();
@@ -115,7 +106,12 @@ export function resolveDemoResponse(method: string, rawPath: string): unknown | 
     }
 
     if (path === "/api/concepts") {
-      return { concepts: DEMO_CONCEPTS, relations: DEMO_CONCEPT_RELATIONS, total: DEMO_CONCEPTS.length, hasMore: false };
+      return {
+        concepts: DEMO_CONCEPTS,
+        relations: DEMO_CONCEPT_RELATIONS,
+        total: DEMO_CONCEPTS.length,
+        hasMore: false,
+      };
     }
 
     if (path === "/api/analytics/performance" || path === "/api/analytics/cost") {
@@ -144,14 +140,82 @@ export function resolveDemoResponse(method: string, rawPath: string): unknown | 
           costUsd: 4.9,
         },
         byOperation: [
-          { operation: "teaching_piece", modality: "text", calls: 78, inputTokens: 210000, outputTokens: 95000, reasoningTokens: 0, cacheReadTokens: 18000, cacheWriteTokens: 8000, audioChars: 0, costUsd: 2.45 },
-          { operation: "selecting", modality: "text", calls: 25, inputTokens: 85000, outputTokens: 32000, reasoningTokens: 0, cacheReadTokens: 6000, cacheWriteTokens: 3000, audioChars: 0, costUsd: 1.1 },
-          { operation: "concept_extraction", modality: "text", calls: 25, inputTokens: 65000, outputTokens: 28000, reasoningTokens: 0, cacheReadTokens: 4000, cacheWriteTokens: 2000, audioChars: 0, costUsd: 0.75 },
-          { operation: "quiz", modality: "text", calls: 28, inputTokens: 60000, outputTokens: 30000, reasoningTokens: 0, cacheReadTokens: 4000, cacheWriteTokens: 2000, audioChars: 0, costUsd: 0.6 },
+          {
+            operation: "teaching_piece",
+            modality: "text",
+            calls: 78,
+            inputTokens: 210000,
+            outputTokens: 95000,
+            reasoningTokens: 0,
+            cacheReadTokens: 18000,
+            cacheWriteTokens: 8000,
+            audioChars: 0,
+            costUsd: 2.45,
+          },
+          {
+            operation: "selecting",
+            modality: "text",
+            calls: 25,
+            inputTokens: 85000,
+            outputTokens: 32000,
+            reasoningTokens: 0,
+            cacheReadTokens: 6000,
+            cacheWriteTokens: 3000,
+            audioChars: 0,
+            costUsd: 1.1,
+          },
+          {
+            operation: "concept_extraction",
+            modality: "text",
+            calls: 25,
+            inputTokens: 65000,
+            outputTokens: 28000,
+            reasoningTokens: 0,
+            cacheReadTokens: 4000,
+            cacheWriteTokens: 2000,
+            audioChars: 0,
+            costUsd: 0.75,
+          },
+          {
+            operation: "quiz",
+            modality: "text",
+            calls: 28,
+            inputTokens: 60000,
+            outputTokens: 30000,
+            reasoningTokens: 0,
+            cacheReadTokens: 4000,
+            cacheWriteTokens: 2000,
+            audioChars: 0,
+            costUsd: 0.6,
+          },
         ],
         byModel: [
-          { provider: "anthropic", model: "claude-sonnet-4-20250514", modality: "text", calls: 128, inputTokens: 360000, outputTokens: 155000, reasoningTokens: 0, cacheReadTokens: 28000, cacheWriteTokens: 13000, audioChars: 0, costUsd: 3.18 },
-          { provider: "openai", model: "gpt-4o-mini", modality: "text", calls: 28, inputTokens: 60000, outputTokens: 30000, reasoningTokens: 0, cacheReadTokens: 4000, cacheWriteTokens: 2000, audioChars: 0, costUsd: 1.72 },
+          {
+            provider: "anthropic",
+            model: "claude-sonnet-4-20250514",
+            modality: "text",
+            calls: 128,
+            inputTokens: 360000,
+            outputTokens: 155000,
+            reasoningTokens: 0,
+            cacheReadTokens: 28000,
+            cacheWriteTokens: 13000,
+            audioChars: 0,
+            costUsd: 3.18,
+          },
+          {
+            provider: "openai",
+            model: "gpt-4o-mini",
+            modality: "text",
+            calls: 28,
+            inputTokens: 60000,
+            outputTokens: 30000,
+            reasoningTokens: 0,
+            cacheReadTokens: 4000,
+            cacheWriteTokens: 2000,
+            audioChars: 0,
+            costUsd: 1.72,
+          },
         ],
         byOperationModel: [],
         byDay: [],
@@ -250,7 +314,18 @@ export function resolveDemoResponse(method: string, rawPath: string): unknown | 
     }
 
     if (path === "/api/users") {
-      return { users: [{ id: "usr_demo", email: DEMO_ME.email, displayName: DEMO_ME.displayName, isAdmin: true, createdAt: new Date(Date.now() - 30 * 86400_000).toISOString(), welcomedAsAdminAt: new Date(Date.now() - 29 * 86400_000).toISOString() }] };
+      return {
+        users: [
+          {
+            id: "usr_demo",
+            email: DEMO_ME.email,
+            displayName: DEMO_ME.displayName,
+            isAdmin: true,
+            createdAt: new Date(Date.now() - 30 * 86400_000).toISOString(),
+            welcomedAsAdminAt: new Date(Date.now() - 29 * 86400_000).toISOString(),
+          },
+        ],
+      };
     }
 
     if (path === "/api/health") {

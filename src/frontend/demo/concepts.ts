@@ -52,7 +52,8 @@ export const DEMO_CONCEPTS: ConceptData[] = [
     name: "Circuit Breakers",
     aliases: ["circuit breaker pattern"],
     category: "reliability",
-    description: "Fault-tolerance pattern that prevents cascading failures by short-circuiting calls to degraded services.",
+    description:
+      "Fault-tolerance pattern that prevents cascading failures by short-circuiting calls to degraded services.",
     depth: 2.1,
     confidence: 0.7,
     lastExposed: daysAgo(0),
@@ -150,7 +151,8 @@ export const DEMO_CONCEPTS: ConceptData[] = [
     name: "Service Mesh",
     aliases: ["sidecar proxy mesh", "data plane"],
     category: "infrastructure",
-    description: "Infrastructure layer handling service-to-service communication with observability and security features.",
+    description:
+      "Infrastructure layer handling service-to-service communication with observability and security features.",
     depth: 1.0,
     confidence: 0.5,
     lastExposed: daysAgo(3),
@@ -164,7 +166,8 @@ export const DEMO_CONCEPTS: ConceptData[] = [
     name: "Kafka",
     aliases: ["Apache Kafka", "Kafka broker"],
     category: "messaging",
-    description: "Distributed event streaming platform for high-throughput, fault-tolerant publish-subscribe messaging.",
+    description:
+      "Distributed event streaming platform for high-throughput, fault-tolerant publish-subscribe messaging.",
     depth: 2.3,
     confidence: 0.7,
     lastExposed: daysAgo(4),
@@ -276,7 +279,8 @@ export const DEMO_CONCEPTS: ConceptData[] = [
     name: "SLI/SLO/SLA",
     aliases: ["service level objectives", "SLIs"],
     category: "reliability",
-    description: "Hierarchy of reliability metrics (indicators), targets (objectives), and contractual commitments (agreements).",
+    description:
+      "Hierarchy of reliability metrics (indicators), targets (objectives), and contractual commitments (agreements).",
     depth: 1.8,
     confidence: 0.65,
     lastExposed: daysAgo(2),

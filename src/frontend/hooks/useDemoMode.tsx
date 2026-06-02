@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
 const STORAGE_KEY = "primer:demo-mode";
 
@@ -42,9 +42,7 @@ export function DemoModeProvider({ children }: { children: ReactNode }) {
   const disable = useCallback(() => setIsDemoMode(false), []);
 
   return (
-    <DemoModeContext.Provider value={{ isDemoMode, toggle, enable, disable }}>
-      {children}
-    </DemoModeContext.Provider>
+    <DemoModeContext.Provider value={{ isDemoMode, toggle, enable, disable }}>{children}</DemoModeContext.Provider>
   );
 }
 
