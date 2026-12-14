@@ -262,3 +262,26 @@ it("checking a watch alone never sends data to AI, explicit morning consent uses
   expect(lesson.passage).toContain(page);
   expect(lesson.sources).toEqual([{ url, label: "Peas" }]);
 });
+
+it("a one-off daily run refreshes only watched sources, without switching on automatic generation", async () => {
+  const {
+    data: { id },
+  } = await request<{ id: string }>("/sources", { url: feed, label: "Garden journal" });
+  await request("/sources", { url: feed + "?off=1", label: "Other journal" });
+  await request("/daily/" + id, { enabled: true }, owner, "PATCH");
+  const body = { id: crypto.randomUUID(), mode: "daily" };
+  await request("/usage", { paused: true }, owner, "PATCH");
+  await request("/morning", body);
+  expect(outbound).not.toHaveBeenCalled();
+  await request("/usage", { paused: false }, owner, "PATCH");
+  outbound.mockResolvedValueOnce(new Response(xml.replace("Green", page)));
+  for (const response of [collection[0], { supported: true, relevant: true, safe: true, sources: [1] }]) {
+    run.mockResolvedValueOnce({ response, usage: { prompt_tokens: 230, completion_tokens: 132 } });
+  }
+  const result = await request<{ lesson: ReaderData["lessons"][number] }>("/morning", body);
+  expect(result.data.lesson.passage).toContain(page);
+  expect(outbound).toHaveBeenCalledTimes(1);
+  expect(outbound.mock.calls[0][0]).toBe(feed);
+  expect((await request()).data.state.morning).toBeUndefined();
+  expect(run).toHaveBeenCalledTimes(2);
+});

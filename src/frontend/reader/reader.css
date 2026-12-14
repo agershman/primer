@@ -732,3 +732,24 @@
     gap: 14px;
   }
 }
+
+.edition .run-now,
+.edition .manage-lessons {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.edition .run-now label {
+  display: block;
+  padding: 8px 0;
+}
+.edition .run-now [type="checkbox"] {
+  accent-color: var(--brass);
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+.edition .clear-lessons {
+  margin-top: 10px;
+  color: var(--color-negative);
+}

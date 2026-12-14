@@ -93,6 +93,10 @@ export function Usage({ onPaused }: Props) {
               <small>Cloud narrations today</small>
             </div>
           </div>
+          <p>
+            {data.research} of {data.researchLimit} research attempts used today. Manual and scheduled lessons share
+            this limit. It resets at 00:00 UTC.
+          </p>
           {data.held > 0 && (
             <small>Includes ${data.held.toFixed(3)} reserved for requests in progress or missing usage reports.</small>
           )}

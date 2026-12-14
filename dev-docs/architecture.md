@@ -37,6 +37,12 @@
 
 After refresh, `services/morning.ts` checks the owner and the optional shelf property `morning`. Absent or `off` means no automatic research. `interests` takes a public topic. `daily` can also take one previously unused watch excerpt checked that UTC day. Saved notes are always excluded. The preference is independent of daily source collection. A scheduled attempt uses `morning-YYYY-MM-DD` as its idempotency key in the same per-user claims table. Interactive research accepts UUIDs only. Rejections end the attempt without a second candidate. The job publishes a lesson without updating the shelf revision. A tab can refresh that result without overwriting unsaved edits.
 
+### Manual runs and cleanup
+
+The owner can call `POST /reader/morning` with a fresh UUID and one explicit mode. This reuses the scheduled selector, research claim, spending checks and streamed notification protocol. The daily mode requests a fresh read of enrolled watches before selection. Manual runs neither change the shelf schedule nor consume the deterministic scheduled ID. All runs count toward the daily attempt limit when research starts.
+
+`POST /reader/lessons/clear` accepts a shelf revision and a nonempty, unique set of generated IDs. It checks ownership and membership before a D1 batch. Each delete checks the same revision as the guarded shelf write. A newer edit blocks all changes. Never implement this as a broad reset or delete the claim and billing ledgers. The client blocks edits during the batch and ignores pending daily responses.
+
 ### What happens when someone asks a question
 
 1. The browser searches the available lessons. Choosing one consumes no AI quota.

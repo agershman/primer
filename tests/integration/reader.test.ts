@@ -394,3 +394,117 @@ it("distinguishes an unusable plan from a reference outage without sending a raw
   expect(run).toHaveBeenCalledTimes(3);
   expect((await request()).data.lessons).toHaveLength(0);
 });
+
+it("runs the morning selector twice on demand with scheduling off, leaving the cron slot and shelf alone", async () => {
+  const state = { ...stored, morning: "off", interests: ["Photography"] };
+  await request("/state", { state, revision: 0 });
+  const now = { id: crypto.randomUUID(), mode: "interests" };
+  expect((await request("/morning", now, "other@example.com")).status).toBe(403);
+  expect((await request("/morning", { ...now, id: "morning-2026-10-11" })).status).toBe(400);
+  expect((await request("/morning", { ...now, question: "extra" })).status).toBe(400);
+  const origins: string[] = [];
+  for (const id of [now.id, crypto.randomUUID()]) {
+    answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+    const result = await request<{ lesson: ReaderData["lessons"][number] }>("/morning", { ...now, id });
+    expect(result.data.lesson.id).toBe(id);
+    expect(result.data.lesson.origin).toContain("Photography");
+    origins.push(result.data.lesson.origin!);
+  }
+  expect(origins[0]).not.toBe(origins[1]);
+  expect((await request<{ error: string }>("/morning", now)).data.error).toMatch(/Already submitted/);
+  await morning();
+  expect(run).toHaveBeenCalledTimes(6);
+  expect((await request()).data).toMatchObject({ state, revision: 1 });
+  expect(await db.prepare("SELECT COUNT(*) n FROM reading_requests").first()).toEqual({ n: 2 });
+});
+
+it("does not spend on an empty, paused, young or over-budget morning run", async () => {
+  const go = () => request<{ error: string }>("/morning", { id: crypto.randomUUID(), mode: "interests" });
+  expect((await go()).data.error).toMatch(/No new material/);
+  await request("/state", { state: { ...emptyShelf, interests: ["Photography"], audience: "young" }, revision: 0 });
+  expect((await go()).status).toBe(403);
+  await request("/state", { state: { ...emptyShelf, interests: ["Photography"] }, revision: 1 });
+  await request("/usage", { paused: true }, owner, "PATCH");
+  expect((await go()).data.error).toMatch(/paused/);
+  await request("/usage", { paused: false }, owner, "PATCH");
+  await request("/usage", { limit: 0 }, owner, "PATCH");
+  expect((await go()).data.error).toMatch(/monthly limit/);
+  expect(run).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("clears only confirmed generated IDs, keeping settings, notes, other lessons and research claims", async () => {
+  const a = inputs(),
+    b = inputs();
+  const history = { seen: "2026-10-01", due: "2026-10-05", stage: 1, tries: 1, answer: "recall" };
+  const state = {
+    ...stored,
+    first: false,
+    interests: ["Photography"],
+    morning: "interests",
+    saved: [a.id, b.id, "flight"],
+    muted: [a.id, "pan"],
+    edition: "2026-10-01",
+    featured: a.id,
+    history: { [a.id]: history, flight: history },
+  };
+  await request("/state", { state, revision: 0 });
+  for (const input of [a, b]) {
+    answers(collection[0], approved);
+    await request("/research", { ...input, noteId: "excerpt" });
+  }
+  const path = "/lessons/clear";
+  const body = { revision: 1, ids: [a.id] };
+  expect((await request("/usage")).data).toMatchObject({ research: 2, researchLimit: 10 });
+  const before = (await request<{ estimated: number }>("/usage")).data.estimated;
+  expect((await request(path, body, "other@example.com")).status).toBe(403);
+  expect((await request(path, { ...body, ids: [] })).status).toBe(400);
+  expect((await request(path, { ...body, ids: [a.id, a.id] })).status).toBe(400);
+  expect((await request(path, { ...body, ids: [a.id, "flight"] })).status).toBe(409);
+  expect((await request(path, { ...body, revision: 0 })).status).toBe(409);
+  expect((await request()).data.lessons).toHaveLength(2);
+  const result = await request(path, body);
+  expect(result.status).toBe(200);
+  expect(result.data.revision).toBe(2);
+  const after = (await request()).data;
+  expect(after.state).toEqual({
+    ...state,
+    saved: [b.id, "flight"],
+    muted: ["pan"],
+    edition: null,
+    featured: null,
+    history: { flight: history },
+  });
+  expect(after.lessons.map((l) => l.id)).toEqual([b.id]);
+  expect(
+    await db
+      .prepare("SELECT id FROM notifications WHERE action_url=?")
+      .bind("/read/" + a.id)
+      .first(),
+  ).toBeNull();
+  expect(
+    await db
+      .prepare("SELECT id FROM notifications WHERE action_url=?")
+      .bind("/read/" + b.id)
+      .first(),
+  ).toBeTruthy();
+  expect((await request("/usage")).data).toMatchObject({ estimated: before, research: 2, researchLimit: 10 });
+  expect((await request<{ error: string }>("/research", { ...a, noteId: "excerpt" })).data.error).toMatch(
+    /Already submitted/,
+  );
+  expect(run).toHaveBeenCalledTimes(4);
+  expect((await request(path, { ids: [b.id], revision: 2 })).status).toBe(200);
+  expect((await request()).data.lessons).toEqual([]);
+  expect(await db.prepare("SELECT COUNT(*) n FROM reading_requests").first()).toEqual({ n: 2 });
+});
+it("clears a lesson created before any shelf write without touching another reader’s lesson", async () => {
+  const input = inputs();
+  for (const email of [owner, "other@example.com"]) {
+    answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+    await request("/research", input, email);
+  }
+  const reply = await request("/lessons/clear", { ids: [input.id], revision: 0 });
+  expect(reply.status).toBe(200);
+  expect((await request()).data.lessons).toEqual([]);
+  expect((await request("", undefined, "other@example.com")).data.lessons).toHaveLength(1);
+});

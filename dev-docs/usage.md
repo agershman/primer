@@ -18,6 +18,14 @@ Open **Today** after choosing interests in **Your world** or adding a source. **
 
 A morning request shares the daily and monthly limits with manual research. A failed source check or a quota stop can leave you without a new lesson. Primer skips duplicate requests, empty selections and Young reader. Switch to **Only when I ask** to stop scheduled lessons, or **Pause cloud AI** to stop all new inference. A completed lesson appears on Today and in Trails.
 
+### Run once and clear test lessons
+
+Open **Your world → Morning lesson** and choose **Generate now**. It works with **Only when I ask** selected. It uses the same selection and evidence checks as the scheduled job, opens the finished lesson and leaves your schedule alone. You can run it again for a new angle. If you have daily sources, **Check my daily sources now** refreshes those sources for this run. The checkbox does not enroll any new sources.
+
+Under **Generated lessons**, choose one title, unsaved lessons, or all listed lessons. Confirm the count and any saved items before clearing. This permanently removes those lessons, their embedded passage copies, bookmarks, reviews and related lesson notifications. The original notes, subscriptions, connections, interests, collection and reading settings stay in place. The reader lists up to 500 recent lessons at a time. A run still in progress may finish later.
+
+**AI usage** shows how many of the ten daily research attempts have been used. All question, passage, manual and scheduled generation shares the same quota. Clearing lessons never refunds usage. Clearing a morning lesson does not run the scheduled job again.
+
 ## Bring your own material
 
 Open **Your world → Your sources**, or tap **Bring a source** on the question page.

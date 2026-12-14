@@ -10,6 +10,7 @@ test("pause cloud AI from a phone, edit the budget, and explicitly resume", asyn
   await expect(pause).toBeInViewport();
   await expect(page.getByText("$0.012 of $5.00")).toBeVisible();
   await expect(page.getByText("1 of 10", { exact: true })).toBeVisible();
+  await expect(page.getByText(/2 of 10 research attempts/)).toBeVisible();
   await pause.click();
   await expect(page.getByText("Cloud AI paused.", { exact: true })).toBeVisible();
   const limit = page.getByLabel("Monthly limit in US dollars");

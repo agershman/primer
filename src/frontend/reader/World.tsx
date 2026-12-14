@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Shelf } from "../../shared/reading";
 import { Art } from "./Illustration";
+import { Morning, type MorningOptions } from "./Morning";
 import { levels, profiles } from "./preferences";
 import { Usage } from "./Usage";
 import type { Update } from "./useShelf";
@@ -15,15 +16,18 @@ export function World({
   canResearch,
   canManageSources,
   onPaused,
+  morning,
 }: {
   state: Shelf;
   update: Update;
   today: string;
   trails: string[];
   canResearch: boolean;
+  morning?: MorningOptions;
   onPaused: (paused: boolean) => void;
   canManageSources: boolean;
 }) {
+  const [usageRevision, refreshUsage] = useState(0);
   const [interest, setInterest] = useState("");
   const choices = [...new Set([...s.interests, ...trails])];
   const history = Object.values(s.history);
@@ -114,29 +118,14 @@ export function World({
           </button>
         )}
       </section>
-      {canManageSources && canResearch && s.audience !== "young" && (
-        <section id="morning">
-          <h2>Morning lesson</h2>
-          <label>
-            When should Primer write?
-            <select
-              value={s.morning ?? "off"}
-              onChange={(e) => update({ morning: e.target.value as Shelf["morning"] })}
-            >
-              <option value="off">Only when I ask</option>
-              <option value="interests">Daily from public interests</option>
-              <option value="daily">Daily from interests and daily sources</option>
-            </select>
-          </label>
-          <p>
-            At 10:00 UTC each day, Primer can try one lesson within your AI limits. Use only public topics as interests.
-            Cloudflare AI uses the chosen topic to look up Wikipedia articles.
-          </p>
-          <small>
-            With daily sources, Cloudflare AI can use one new excerpt from a source marked Keep me up to date. It stays
-            with the lesson and skips web search. Notebook entries are never sent automatically.
-          </small>
-        </section>
+      {morning && canManageSources && s.audience !== "young" && (
+        <Morning
+          {...morning}
+          state={s}
+          update={update}
+          canResearch={canResearch}
+          onRun={() => refreshUsage((v) => v + 1)}
+        />
       )}
       <section>
         <h2>Reading preferences</h2>
@@ -186,7 +175,7 @@ export function World({
           </Link>
         </section>
       )}
-      {canResearch && (s.audience !== "young" || canManageSources) && <Usage onPaused={onPaused} />}
+      {canResearch && (s.audience !== "young" || canManageSources) && <Usage key={usageRevision} onPaused={onPaused} />}
     </main>
   );
 }

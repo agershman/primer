@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lesson, ReaderData, Shelf } from "../../shared/reading";
 import type { DailyEdition } from "../../shared/reading-schemas";
 import { apiGet, apiPost } from "../utils/api";
+export type ClearLessons = (ids: string[]) => Promise<boolean>;
 export type Update = (patch: Partial<Shelf>) => void;
 // Serialize writes in click order. A stale tab must never overwrite another device's changes.
 export function useShelf() {
   const [data, setData] = useState<ReaderData>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(0);
+  const clearing = useRef(false);
   const current = useRef<Shelf | null>(null);
   const queue = useRef(Promise.resolve(0));
   useEffect(() => {
@@ -31,7 +33,7 @@ export function useShelf() {
   const dailyRevision = useRef(0);
   const refreshDaily = useCallback(async () => {
     const revision = ++dailyRevision.current;
-    if (!current.current || current.current.audience === "young") return;
+    if (clearing.current || !current.current || current.current.audience === "young") return;
     try {
       const { discoveries, following, morningLesson: morning } = await apiGet<DailyEdition>("/reader/daily?edition=1");
       if (revision === dailyRevision.current)
@@ -60,7 +62,7 @@ export function useShelf() {
     setData((prev) => (prev && prev.aiPaused !== aiPaused ? { ...prev, aiPaused } : prev));
   }, []);
   const update = useCallback<Update>((changes) => {
-    if (!current.current) return;
+    if (clearing.current || !current.current) return;
     const state = { ...current.current, ...changes };
     current.current = state;
     setData((prev) => prev && { ...prev, state });
@@ -89,8 +91,30 @@ export function useShelf() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [pending, error, data]);
+  const clear: ClearLessons = async (ids) => {
+    if (!current.current || clearing.current || pending || error || !ids.length) return false;
+    clearing.current = true;
+    dailyRevision.current++;
+    setPending((v) => v + 1);
+    try {
+      const revision = await queue.current;
+      if (revision < 0) return false;
+      const result = await apiPost<{ state: Shelf; revision: number }>("/reader/lessons/clear", { revision, ids });
+      current.current = result.state;
+      queue.current = Promise.resolve(result.revision);
+      const removed = new Set(ids);
+      setData((prev) => prev && { ...prev, ...result, lessons: prev.lessons.filter((l) => !removed.has(l.id)) });
+      return true;
+    } catch {
+      setError("Couldn’t confirm which lessons were cleared. Reload to check the latest edition.");
+      return false;
+    } finally {
+      clearing.current = false;
+      setPending((v) => v - 1);
+    }
+  };
   function include(lesson: Lesson) {
     setData((prev) => prev && { ...prev, lessons: [lesson, ...prev.lessons.filter((l) => l.id !== lesson.id)] });
   }
-  return { data, update, include, error, pending, refreshDaily, setAiPaused };
+  return { data, update, include, error, pending, refreshDaily, setAiPaused, clear, clearing: clearing.current };
 }

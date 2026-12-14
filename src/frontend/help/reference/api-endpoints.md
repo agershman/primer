@@ -14,7 +14,9 @@ The single-host Worker mounts the reader and health endpoints. The briefing refe
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/reader/usage` | Estimated UTC monthly spend including holds, pause state, limits and daily narration count |
+| `POST` | `/api/reader/morning` | Owner requests one lesson with `id` (UUID) and `mode` (`interests` or `daily`). Streamed JSON returns a lesson or an error. Scheduling remains unchanged. |
+| `POST` | `/api/reader/lessons/clear` | Owner permanently clears the confirmed generated `ids` at the current shelf `revision`. Returns the new shelf and revision. A stale edit or missing lesson returns 409. |
+| `GET` | `/api/reader/usage` | Estimated UTC monthly spend including holds, pause state, limits and daily research and narration count |
 | `PATCH` | `/api/reader/usage` | Owner sets either `paused` or a dollar `limit` from 0 to 5. Returns refreshed usage |
 | `GET` | `/api/reader/audio/:id` | Narrate one lesson. Returns 429 for a pause or insufficient daily or monthly allowance |
 | `GET` | `/api/reader/sources` | List permitted publications and accounts without credentials |

@@ -16,24 +16,34 @@ export async function refreshDaily(env: Env) {
     const settings = await loadUserSettingsFromDb(env.DB, id);
     if (!settings) continue;
     const user = { userId: id, email, isAdmin: true, settings };
-    const list = await listSources(env, user);
-    for (const watch of await watches(env.DB, id)) {
-      const source = list.sources.find((s) => s.enabled && s.id === watch.source_id);
-      if (
-        !source ||
-        source.kind === "connection" ||
-        watch.checked_at?.slice(0, 10) === new Date().toISOString().slice(0, 10)
-      )
-        continue;
-      let snapshot = null;
-      try {
-        const items = await previewSource(env, user, source.id);
-        if (items) snapshot = await seal(env, "daily:" + id + ":" + watch.generation, items.slice(0, 1));
-      } catch {
-        /* Isolate unavailable publishers. Never log private URLs. */
-      }
-      await saveWatch(env.DB, id, watch, snapshot);
+    await refreshWatches(env, user, false);
+  }
+}
+
+export async function refreshWatches(
+  env: Env,
+  user: Pick<UserContext, "email" | "isAdmin" | "userId" | "settings">,
+  force: boolean,
+) {
+  if (!user.isAdmin || !env.READER_VAULT_KEY) return;
+  const id = user.userId;
+  const list = await listSources(env, user);
+  for (const watch of await watches(env.DB, id)) {
+    const source = list.sources.find((s) => s.enabled && s.id === watch.source_id);
+    if (
+      !source ||
+      source.kind === "connection" ||
+      (!force && watch.checked_at?.slice(0, 10) === new Date().toISOString().slice(0, 10))
+    )
+      continue;
+    let snapshot = null;
+    try {
+      const items = await previewSource(env, user, source.id);
+      if (items) snapshot = await seal(env, "daily:" + id + ":" + watch.generation, items.slice(0, 1));
+    } catch {
+      /* Isolate unavailable publishers. Never log private URLs. */
     }
+    await saveWatch(env.DB, id, watch, snapshot);
   }
 }
 

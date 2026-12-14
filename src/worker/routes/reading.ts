@@ -1,11 +1,19 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { stream } from "hono/streaming";
 import { collection } from "../../shared/collection.js";
-import { exploreInput, type Lesson, updateShelf } from "../../shared/reading-schemas.js";
+import {
+  clearLessonsInput,
+  exploreInput,
+  type Lesson,
+  runMorningInput,
+  updateShelf,
+} from "../../shared/reading-schemas.js";
 import { parseBody } from "../../shared/schemas.js";
 import { createNotification, transitionNotification } from "../db/notifications-queries.js";
 import { readerPaused, reserveReaderCall } from "../db/reader-budget.js";
-import { readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
+import { clearGeneratedLessons, readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
+import { requireAdmin } from "../middleware/require-admin.js";
+import { runMorningNow } from "../services/morning.js";
 import { listSources } from "../services/reader-sources.js";
 import { ReaderError, researchLesson, researchReady } from "../services/reading.js";
 import { dailyPicks } from "../services/sources/daily.js";
@@ -75,6 +83,38 @@ readingRoutes.post("/reader/research", async (c) => {
   const passage = note?.text ?? excerpt?.text;
   if (noteId && (!passage || passage.length < 80))
     return c.json({ error: "A saved passage of at least 80 characters is required." }, 400);
+  return sendLesson(c, () =>
+    researchLesson(c.env, {
+      userId: user.userId,
+      id,
+      question,
+      audience,
+      day: userToday(user.timezone),
+      passage,
+      source: excerpt?.url ? { label: excerpt.title, url: excerpt.url } : note?.source,
+    }),
+  );
+});
+readingRoutes.post("/reader/morning", requireAdmin, async (c) => {
+  const req = await parseBody(c.req.raw, runMorningInput);
+  if (!req.ok) return c.json(req.error, 400);
+  const user = c.get("user");
+  if ((await readShelf(c.env.DB, user.userId)).state.audience === "young")
+    return c.json({ error: "This profile uses the edited collection." }, 403);
+  return sendLesson(c, () => runMorningNow(c.env, user, req.data));
+});
+readingRoutes.post("/reader/lessons/clear", requireAdmin, async (c) => {
+  const req = await parseBody(c.req.raw, clearLessonsInput);
+  if (!req.ok) return c.json(req.error, 400);
+  const { revision, ids } = req.data;
+  const result = await clearGeneratedLessons(c.env.DB, c.get("user").userId, revision, ids);
+  if (!result) return c.json({ error: "Lessons or reading progress changed. Reload before clearing." }, 409);
+  return c.json(result);
+});
+
+async function sendLesson(c: Context<AppEnv>, generate: () => Promise<Lesson>) {
+  const db = c.env.DB;
+  const user = c.get("user");
   const notice = await createNotification(db, user.userId, {
     kind: "reading_research",
     title: "Looking for sources",
@@ -85,15 +125,7 @@ readingRoutes.post("/reader/research", async (c) => {
     let lesson: Lesson | undefined;
     let error: string | undefined;
     try {
-      lesson = await researchLesson(c.env, {
-        userId: user.userId,
-        id,
-        question,
-        audience,
-        day: userToday(user.timezone),
-        passage,
-        source: excerpt?.url ? { label: excerpt.title, url: excerpt.url } : note?.source,
-      });
+      lesson = await generate();
     } catch (e) {
       error = e instanceof ReaderError ? e.message : "Research is unavailable right now.";
     }
@@ -116,7 +148,7 @@ readingRoutes.post("/reader/research", async (c) => {
       clearInterval(timer);
     }
   });
-});
+}
 readingRoutes.get("/reader/audio/:id", async (c) => {
   // A resource probe or cross-site embed must never start billable work.
   if (

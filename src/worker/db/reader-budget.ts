@@ -3,6 +3,7 @@ import type { Env } from "../types.js";
 import { genId } from "./queries.js";
 
 export const readerMonthlyMaximum = 5;
+export const dailyResearchLimit = 10;
 const dailyNarrations = 10;
 const micros = 1_000_000;
 
@@ -24,12 +25,13 @@ export async function readerUsage(db: D1Database, userId: string, canManage: boo
       MAX(0, MIN(COALESCE(budget_cap_monthly, 0), ?2)) AS budget,
       COALESCE(SUM(estimated_cost_usd),0) AS estimated,
       COALESCE(SUM(CASE WHEN reader_hold=1 THEN estimated_cost_usd ELSE 0 END),0) AS held,
+      (SELECT COUNT(*) FROM reading_requests WHERE user_id=?1 AND day=date('now')) AS research,
       COUNT(CASE WHEN operation='reader_audio' AND e.created_at >= date('now') THEN 1 END) AS narrations
     FROM user_settings s LEFT JOIN usage_events e ON e.user_id=s.user_id
       AND e.created_at >= datetime('now','start of month')
     WHERE s.user_id=?1 GROUP BY s.user_id`)
     .bind(userId, readerMonthlyMaximum)
-    .first<{ paused: number; budget: number; estimated: number; held: number; narrations: number }>();
+    .first<{ paused: number; budget: number; estimated: number; held: number; research: number; narrations: number }>();
   if (!row) throw Error("Missing reader budget");
   return {
     canManage,
@@ -38,6 +40,8 @@ export async function readerUsage(db: D1Database, userId: string, canManage: boo
     maximum: readerMonthlyMaximum,
     estimated: row.estimated,
     held: row.held,
+    research: row.research,
+    researchLimit: dailyResearchLimit,
     narrations: row.narrations,
     narrationLimit: dailyNarrations,
   };

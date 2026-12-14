@@ -16,6 +16,8 @@ export type ReaderUsage = {
   limit: number;
   maximum: number;
   paused: boolean;
+  research: number;
+  researchLimit: number;
   narrations: number;
   narrationLimit: number;
 };

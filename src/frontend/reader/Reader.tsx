@@ -28,7 +28,7 @@ const tabs = [
 ] as const;
 
 export function Reader() {
-  const { data, update, include, error, pending, refreshDaily, setAiPaused } = useShelf();
+  const { data, update, include, error, pending, refreshDaily, setAiPaused, clear, clearing } = useShelf();
   const navigate = useNavigate();
   const { pathname, hash, search } = useLocation();
   const path = pathname.replace(/\/+$/, "").toLowerCase() || "/";
@@ -57,14 +57,14 @@ export function Reader() {
     };
   }, []);
   useEffect(() => {
-    if (path === "/world" && hash === "#morning") {
+    if (path === "/world" && hash === "#morning" && data?.canManageSources) {
       requestAnimationFrame(() => document.getElementById("morning")?.scrollIntoView());
     } else if (path !== "/world" || hash !== "#ai-usage") window.scrollTo(0, 0);
     document.title =
       path === "/"
         ? "Primer"
         : (path.startsWith("/read/") ? "Read" : path[1].toUpperCase() + path.slice(2)) + " · Primer";
-  }, [path, hash]);
+  }, [path, hash, data?.canManageSources]);
   const recent =
     state &&
     Object.entries(state.history)
@@ -159,6 +159,17 @@ export function Reader() {
     if (path === "/world")
       return (
         <World
+          morning={
+            data && {
+              paused: !!data.aiPaused,
+              open,
+              busy: pending > 0 || !!error,
+              clear,
+              lessons: data.lessons,
+              refreshDaily,
+              dailyCount: data.following?.filter((f) => f.enabled && f.daily).length ?? 0,
+            }
+          }
           onPaused={setAiPaused}
           canManageSources={!!data?.canManageSources}
           canResearch={data?.canResearch ?? false}
@@ -175,6 +186,7 @@ export function Reader() {
       return (
         <Article
           key={current.id}
+          canManage={!!data?.canManageSources}
           lesson={current}
           state={s}
           today={today}
@@ -216,7 +228,12 @@ export function Reader() {
   }
   return (
     <div className="edition">
-      <div className="paper">
+      {clearing && (
+        <p role="status" className="notice">
+          Clearing selected lessons…
+        </p>
+      )}
+      <div className="paper" inert={clearing}>
         <header>
           <Link to="/" className="mast">
             Primer<b>.</b>

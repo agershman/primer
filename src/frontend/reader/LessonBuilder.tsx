@@ -230,7 +230,9 @@ function Builder({
         {error && <p role="alert">{error}</p>}
         {canSchedule && canResearch && !paused && (
           <Link to="/world#morning" className="under">
-            {state.morning && state.morning !== "off" ? "Morning lesson on · 10:00 UTC" : "Set up a morning lesson"}
+            {state.morning && state.morning !== "off"
+              ? "Morning lesson on · 10:00 UTC"
+              : "Run or schedule a morning lesson"}
           </Link>
         )}
       </div>

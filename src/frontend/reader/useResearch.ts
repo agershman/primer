@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ExploreInput, Lesson } from "../../shared/reading-schemas";
+import type { ExploreInput, Lesson, RunMorningInput } from "../../shared/reading-schemas";
 import { apiPost } from "../utils/api";
 
 export function useResearch(open: (lesson: Lesson) => void) {
@@ -13,16 +13,19 @@ export function useResearch(open: (lesson: Lesson) => void) {
       active.current = false;
     };
   }, []);
-  async function research(input: Omit<ExploreInput, "id">) {
+  async function research(input: Omit<ExploreInput, "id"> | Omit<RunMorningInput, "id">) {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setError("");
     try {
-      const res = await apiPost<{ lesson?: Lesson; error?: string }>("/reader/research", {
-        id: crypto.randomUUID(),
-        ...input,
-      });
+      const res = await apiPost<{ lesson?: Lesson; error?: string }>(
+        "mode" in input ? "/reader/morning" : "/reader/research",
+        {
+          id: crypto.randomUUID(),
+          ...input,
+        },
+      );
       if (!active.current) return;
       if (res.lesson) open(res.lesson);
       else setError(res.error ?? "No lesson could be confirmed.");

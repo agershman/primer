@@ -41,6 +41,23 @@ export const shelfSchema = z.object({
 });
 export type Shelf = z.infer<typeof shelfSchema>;
 export const updateShelf = z.object({ revision: z.number().int().min(0), state: shelfSchema });
+export const runMorningInput = z
+  .object({
+    id: z.string().uuid(),
+    mode: z.enum(["interests", "daily"]),
+  })
+  .strict();
+export type RunMorningInput = z.infer<typeof runMorningInput>;
+export const clearLessonsInput = z
+  .object({
+    revision: z.number().int().nonnegative(),
+    ids: z
+      .array(key)
+      .min(1)
+      .max(500)
+      .refine((ids) => new Set(ids).size === ids.length),
+  })
+  .strict();
 export const exploreInput = z
   .object({
     id: z.string().uuid(),

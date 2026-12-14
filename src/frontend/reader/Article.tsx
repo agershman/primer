@@ -9,8 +9,8 @@ import { levels } from "./preferences";
 import { Recall } from "./Recall";
 import type { Update } from "./useShelf";
 
-type Props = { lesson: Lesson; state: Shelf; update: Update; today: string };
-export function Article({ lesson: l, state, update, today, next }: Props & { next?: Lesson }) {
+type Props = { canManage: boolean; lesson: Lesson; state: Shelf; update: Update; today: string };
+export function Article({ canManage, lesson: l, state, update, today, next }: Props & { next?: Lesson }) {
   const [level, setLevel] = useState(state.level);
   const saved = state.saved.includes(l.id);
   const followed = state.interests.includes(l.trail);
@@ -112,6 +112,11 @@ export function Article({ lesson: l, state, update, today, next }: Props & { nex
             {muted ? "Show in Today" : "Skip in Today"}
           </button>
         </div>
+        {canManage && l.generated && (
+          <Link className="under" to="/world#morning">
+            Manage generated lessons
+          </Link>
+        )}
         {next && <Preview lesson={next} label="Next in this trail" />}
         <Link to="/ask" className="under">
           Ask another question

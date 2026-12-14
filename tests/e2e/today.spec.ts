@@ -138,3 +138,66 @@ test("a tab already open on the day's collection displays the finished morning l
   await page.getByText("Your morning lesson").click();
   await expect(page.getByRole("heading", { name: result.lesson.title })).toBeVisible();
 });
+
+test("Generate now opens one lesson and a confirmed clear preserves the selection and schedule", async ({ page }) => {
+  const state = { ...emptyShelf, interests: ["Photography"] };
+  const calls = await mockApi(page, {
+    "/api/reader": { ...reader, state },
+    "/api/reader/morning": result,
+    "/api/reader/lessons/clear": { state: { ...state, first: false }, revision: 2 },
+  });
+  await page.goto("/world#morning");
+  await expect(page.getByLabel("When should Primer write?")).toHaveValue("off");
+  await page.getByRole("button", { name: "Generate now" }).click();
+  await expect(page.getByRole("heading", { name: result.lesson.title })).toBeVisible();
+  expect(calls.byPath("/api/reader/morning")).toHaveLength(1);
+  expect(calls.byPath("/api/reader/morning")[0].body).toEqual({ id: expect.any(String), mode: "interests" });
+  await page.getByText("Manage generated lessons").click();
+  const remove = page.getByRole("button", { name: "Clear lesson", exact: true });
+  page.once("dialog", (d) => d.dismiss());
+  await remove.click();
+  expect(calls.byPath("/api/reader/lessons/clear")).toHaveLength(0);
+  let message = "";
+  page.once("dialog", async (d) => {
+    message = d.message();
+    await d.accept();
+  });
+  await remove.click();
+  await expect(page.getByText("One lesson cleared.")).toBeVisible();
+  expect(message).toContain(result.lesson.title);
+  expect(calls.byPath("/api/reader/lessons/clear")[0].body).toEqual({ ids: ["learn"], revision: 1 });
+  await expect(page.getByLabel("When should Primer write?")).toHaveValue("off");
+  await expect(page.getByText("No generated lessons yet.")).toBeVisible();
+  await page.getByLabel("When should Primer write?").selectOption("interests");
+  await expect
+    .poll(() => calls.byPath("/api/reader/state").at(-1)?.body)
+    .toMatchObject({ revision: 2, state: { interests: ["Photography"] } });
+  await page.getByRole("navigation").getByText("Trails").click();
+  await expect(page.getByText(result.lesson.title)).toHaveCount(0);
+});
+test("protects saved lessons by default and can include watches for one run without enabling the schedule", async ({
+  page,
+}) => {
+  const saved = { ...result.lesson, id: "keep", title: "A saved story" };
+  const state = { ...emptyShelf, interests: ["Stars"], saved: ["keep"] };
+  const calls = await mockApi(page, {
+    "/api/reader": { ...reader, state, following: [{ ...source, daily: true }], lessons: [result.lesson, saved] },
+    "/api/reader/morning": { error: "No new material yet." },
+    "/api/reader/lessons/clear": { state, revision: 1 },
+  });
+  await page.goto("/world");
+  await expect(page.getByLabel("Choose what to clear")).toHaveValue("unsaved");
+  const sources = page.getByLabel("Check my daily sources now");
+  await expect(sources).not.toBeChecked();
+  await sources.check();
+  await page.getByText("Generate now").click();
+  await expect(page.getByRole("alert")).toContainText("No new material");
+  expect(calls.byPath("/api/reader/morning")[0].body).toMatchObject({ mode: "daily" });
+  expect(calls.byPath("/api/reader/state")).toHaveLength(0);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Clear lesson", exact: true }).click();
+  await expect(page.getByText("One lesson cleared.")).toBeVisible();
+  expect(calls.byPath("/api/reader/lessons/clear")[0].body).toEqual({ ids: ["learn"], revision: 0 });
+  await page.getByRole("navigation").getByText("Saved").click();
+  await expect(page.getByText("A saved story")).toBeVisible();
+});
