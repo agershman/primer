@@ -1,8 +1,8 @@
 import { ArrowRight, Check, Compass } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Discovery } from "../../shared/reader-sources";
-import { chooseLesson, type Lesson, pickEdition, preferences } from "../../shared/reading";
-import { Art, LessonArt, Preview } from "./Illustration";
+import { type Lesson, pickEdition } from "../../shared/reading";
+import { LessonArt, Preview } from "./Illustration";
 import { type BuilderProps, LessonBuilder } from "./LessonBuilder";
 import { Listen } from "./Listen";
 import type { Update } from "./useShelf";
@@ -22,16 +22,7 @@ export function Today(props: Props) {
   const alternatives = lessons.filter(
     (l) => l.id !== props.morning?.id && l.id !== feature?.id && !state.muted.includes(l.id),
   );
-  const next = alternatives.find((l) => l.trail === feature?.trail && !state.history[l.id]);
-  const change =
-    alternatives.find((l) => l.trail !== feature?.trail && !state.history[l.id]) ??
-    alternatives.find((l) => l.trail !== feature?.trail);
-  const relevant = chooseLesson(
-    lessons,
-    preferences(state, today) + " " + discoveries.map((d) => d.title + " " + d.text).join(" "),
-  );
   const personalized = choices.length > 0;
-  const prominent = feature && (!personalized || feature.generated || relevant?.id === feature.id);
   if (!feature && !personalized && !props.morning)
     return (
       <main className="measure">
@@ -60,18 +51,16 @@ export function Today(props: Props) {
         <Preview lesson={props.morning} label="Your morning lesson" />
       )}
       {personalized && <LessonBuilder {...props} />}
-      {feature && prominent && (
+      {feature && (
         <div className="feature">
           <div className="heading">
             <div className="spread">
               <span className="eyebrow">
                 {feature.id === props.morning?.id
                   ? "Your morning lesson"
-                  : feature.generated
-                    ? feature.passage
-                      ? "From a passage"
-                      : "Researched for you"
-                    : "Illustrated collection"}
+                  : feature.passage
+                    ? "From a passage"
+                    : "Researched for you"}
               </span>
               <Listen lesson={feature} level={state.level} />
             </div>
@@ -94,12 +83,8 @@ export function Today(props: Props) {
                   <>
                     <Check /> Reviewed
                   </>
-                ) : feature.generated ? (
-                  feature.date
-                ) : relevant?.id === feature.id ? (
-                  "A topic match"
                 ) : (
-                  "Today’s pick"
+                  feature.date
                 )}
               </small>
               <button
@@ -137,45 +122,22 @@ export function Today(props: Props) {
           ))}
         </section>
       )}
-      {state.audience !== "young" ? (
-        <>
-          {alternatives.length > 0 && (
-            <section className="recent">
-              <div className="spread">
-                <h2>Recent lessons</h2>
-                <Link to="/trails" className="under">
-                  All lessons
-                </Link>
-              </div>
-              {alternatives.slice(0, 3).map((l) => (
-                <Preview key={l.id} lesson={l} label={l.trail} />
-              ))}
-            </section>
-          )}
-          <Link to="/ask" className="under">
-            Ask another question <ArrowRight />
-          </Link>
-        </>
-      ) : (
-        <div className="pair">
-          {feature && !prominent ? (
-            <Preview lesson={feature} label="Illustrated collection" />
-          ) : (
-            change && <Preview lesson={change} label="A change of subject" />
-          )}
-          {next && feature && prominent ? (
-            <Preview lesson={next} label={"More in " + feature.trail} />
-          ) : (
-            <Link to="/ask" className="teaser">
-              <div>
-                <span className="eyebrow">Ask Primer</span>
-                <h3>What else are you curious about?</h3>
-              </div>
-              <Art index={8} />
+      {alternatives.length > 0 && (
+        <section className="recent">
+          <div className="spread">
+            <h2>Recent lessons</h2>
+            <Link to="/trails" className="under">
+              All lessons
             </Link>
-          )}
-        </div>
+          </div>
+          {alternatives.slice(0, 3).map((l) => (
+            <Preview key={l.id} lesson={l} label={l.trail} />
+          ))}
+        </section>
       )}
+      <Link to="/ask" className="under">
+        Ask another question <ArrowRight />
+      </Link>
     </main>
   );
 }

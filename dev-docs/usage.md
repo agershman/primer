@@ -2,7 +2,7 @@
 
 ## Start with a question
 
-Try “How do I photograph birds in flight?” Primer first looks for a related lesson in your collection. Choose it to read immediately. **Surprise me** offers a different starting point. **Trails** groups related lessons so you can continue a subject over several days.
+Try “How do tides work?” Primer first checks for a related lesson you created. If you have another personal lesson, **Surprise me** can open it. **Trails** groups related lessons so you can continue a subject over several days.
 
 If research is available, **Research this question** sends your question to Cloudflare AI. Approved public topics go to English Wikipedia and scientific search terms may go to Europe PMC. Use this option for public topics only. For private material, start with **Bring a source**.
 
@@ -22,7 +22,7 @@ A morning request shares the daily and monthly limits with manual research. A fa
 
 Open **Your world → Morning lesson** and choose **Generate now**. It works with **Only when I ask** selected. It uses the same selection and evidence checks as the scheduled job, opens the finished lesson and leaves your schedule alone. You can run it again for a new angle. If you have daily sources, **Check my daily sources now** refreshes those sources for this run. The checkbox does not enroll any new sources.
 
-Under **Generated lessons**, choose one title, unsaved lessons, or all listed lessons. Confirm the count and any saved items before clearing. This permanently removes those lessons, their embedded passage copies, bookmarks, reviews and related lesson notifications. The original notes, subscriptions, connections, interests, collection and reading settings stay in place. The reader lists up to 500 recent lessons at a time. A run still in progress may finish later.
+Under **Generated lessons**, choose one title, unsaved lessons, or all listed lessons. Confirm the count and any saved items before clearing. This permanently removes those lessons, their embedded passage copies, bookmarks, reviews and related lesson notifications. The original notes, subscriptions, connections, interests, collection and reading settings stay in place. The reader lists up to 500 recent lessons at a time. A run still in progress may finish later. After clearing the last lesson, use **Today** to select an interest or source, or start with a new question. Sample articles stay in **Trails → Browse sample lessons**.
 
 **AI usage** shows how many of the ten daily research attempts have been used. All question, passage, manual and scheduled generation shares the same quota. Clearing lessons never refunds usage. Clearing a morning lesson does not run the scheduled job again.
 
@@ -71,7 +71,7 @@ Open **How do we know?** to inspect the passage, original link when available, o
 
 ## Make it yours
 
-Open **Your world** to choose an audience and a starting familiarity for each interest. **Automatic** uses your recall ratings. Audience guides vocabulary. The optional **Young reader** preference starts with simpler text and limits reading to the edited collection. It shares the same account and anyone with access can change it.
+Open **Your world** to choose an audience and a starting familiarity for each interest. **Automatic** uses your recall ratings. Audience guides vocabulary. The optional **Young reader** preference starts with simpler text, hides personal lessons and disables AI lesson creation. Open **Browse sample lessons** to explore the edited collection. To resume personalized lessons, choose **Reading preferences → Audience**, then return to **Today**. Morning lessons stay off until you turn them on again. It shares the same account and anyone with access can change it.
 
 Bookmark a lesson to find it in **Saved**. At the end, try the recall question before revealing the answer. Choose **Try tomorrow** or **I remembered**. **Review** shows what’s due. **Your world** includes your review progress and, when research is available, the monthly usage estimate.
 

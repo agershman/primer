@@ -7,7 +7,7 @@ import { subjectOf } from "../../shared/learning";
 import { type Lesson, nextDay, pickEdition, type Shelf } from "../../shared/reading";
 import { Article } from "./Article";
 import { Ask } from "./Ask";
-import { Review, Saved, Trails } from "./Collection";
+import { Review, Saved, Trails, YoungReader } from "./Collection";
 import { readerDestination } from "./navigation";
 import { Sources } from "./Sources";
 import { Today } from "./Today";
@@ -38,14 +38,19 @@ export function Reader() {
   const state = data?.state;
   const discoveries = state?.audience === "young" ? [] : (data?.discoveries ?? []);
   const choices = state ? editionChoices(state, today, data?.following, discoveries) : [];
-  const samples = state?.audience === "young" || path === "/collection";
-  const personal = (data?.lessons ?? []).map((l) => ({ ...l, trail: subjectOf(l, state?.interests ?? []) }));
+  const young = state?.audience === "young";
+  const samples = path === "/collection";
+  const personal = (young ? [] : (data?.lessons ?? [])).map((l) => ({
+    ...l,
+    trail: subjectOf(l, state?.interests ?? []),
+  }));
   const lessons = samples ? collection : personal;
-  const library = state?.audience === "young" ? collection : [...personal, ...collection];
-  const morning = lessons.find(
+  // Resolve explicit bookmarks, reviews and direct links without seeding the personal edition.
+  const library = [...personal, ...collection];
+  const morning = personal.find(
     (l) => l.generated && l.date === today && l.id.startsWith("morning-") && !state?.muted.includes(l.id),
   );
-  const welcome = state?.first && !choices.length && !morning;
+  const welcome = !young && !choices.length && !personal.length;
   const byId = (id: string | null) => library.find((l) => l.id === id);
   const due = library
     .filter((l) => state?.history[l.id] && state.history[l.id].due <= today)
@@ -61,7 +66,9 @@ export function Reader() {
     };
   }, []);
   useEffect(() => {
-    if (path === "/world" && hash === "#morning" && data?.canManageSources) {
+    if (path === "/world" && (hash === "#audience" || hash === "#interests")) {
+      requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" }));
+    } else if (path === "/world" && hash === "#morning" && data?.canManageSources) {
       requestAnimationFrame(() => document.getElementById("morning")?.scrollIntoView());
     } else if (hash === "#deeper") requestAnimationFrame(() => document.getElementById("deeper")?.scrollIntoView());
     else if (path !== "/world" || hash !== "#ai-usage") window.scrollTo(0, 0);
@@ -75,9 +82,9 @@ export function Reader() {
     Object.entries(state.history)
       .sort((a, b) => b[1].seen.localeCompare(a[1].seen))
       .map(([key]) => byId(key))
-      .find(Boolean);
+      .find((l) => l?.generated);
   useEffect(() => {
-    if (path !== "/" || !state || welcome || state.edition === today) return;
+    if (path !== "/" || !state || young || welcome || state.edition === today) return;
 
     const away = !!(state.last && nextDay(state.last, 21) <= today);
     setBack(away);
@@ -92,9 +99,10 @@ export function Reader() {
         (next || pickEdition(lessons, state, today, discoveries.map((d) => d.title + " " + d.text).join(" ")))?.id ??
         null,
     });
-  }, [path, state, lessons, recent, today, update, discoveries, welcome]);
+  }, [path, state, lessons, recent, today, update, discoveries, welcome, young]);
   function open(l: Lesson, deeper = false) {
-    if (l.generated) include(l);
+    if (!l.generated) return navigate("/read/" + l.id);
+    include(l);
     setBack(false);
     update({
       first: false,
@@ -105,16 +113,17 @@ export function Reader() {
     });
     navigate("/read/" + l.id + (deeper ? "#deeper" : ""));
   }
+  const options = personal.filter((l) => !state?.muted.includes(l.id) && l.id !== state?.featured);
   function surprise() {
-    const options = lessons.filter((l) => !state?.muted.includes(l.id) && l.id !== state?.featured);
     const fresh = options.filter((l) => !state?.history[l.id]);
-    const pool = fresh.length ? fresh : options.length ? options : collection;
+    const pool = fresh.length ? fresh : options;
     open(pool[Math.floor(Math.random() * pool.length)]);
   }
   const feature =
-    lessons.find((l) => l.id === state?.featured) ??
-    (samples ? undefined : personal.find((l) => !state?.muted.includes(l.id)));
+    personal.find((l) => l.id === state?.featured && !state?.muted.includes(l.id)) ??
+    personal.find((l) => !state?.muted.includes(l.id));
   const job = useEditionJob(open, include, !!state && state.audience !== "young", data?.activeJob);
+  const ready = job.result && personal.some((l) => l.id === job.result?.lesson.id) ? job.result : undefined;
   const notice = error && (
     <aside className="notice" role="alert">
       {error}{" "}
@@ -164,10 +173,10 @@ export function Reader() {
         <Ask
           key={search}
           state={s}
-          lessons={welcome ? library : lessons}
+          lessons={young ? collection : personal}
           canResearch={!!data?.canResearch && !data.aiPaused}
           open={open}
-          surprise={surprise}
+          surprise={options.length ? surprise : undefined}
         />
       );
     if (path === "/sources")
@@ -205,10 +214,12 @@ export function Reader() {
           trails={trailNames}
         />
       );
+    if (young && (path === "/" || path === "/trails"))
+      return <YoungReader interests={s.interests} trails={path === "/trails"} />;
     if (path === "/trails" || path === "/collection")
       return <Trails samples={samples} lessons={lessons} state={s} trailNames={trailNames} />;
     if (path === "/saved") return <Saved saved={s.saved.map(byId).filter((l): l is Lesson => !!l)} />;
-    if (path === "/review") return <Review today={today} state={s} update={update} due={due} lessons={lessons} />;
+    if (path === "/review") return <Review today={today} state={s} update={update} due={due} lessons={library} />;
     if (current)
       return (
         <Article
@@ -248,7 +259,7 @@ export function Reader() {
       <main className="measure">
         <h1>{path.startsWith("/read/") ? "Lesson unavailable" : "We couldn’t find that page"}</h1>
         <Link to="/trails" className="under">
-          Open the collection
+          Open Trails
         </Link>
       </main>
     );
@@ -277,9 +288,9 @@ export function Reader() {
           <div className="tools">
             {pending > 0 && <small role="status">Saving…</small>}
             {!asking && (
-              <Link to="/ask" aria-label="Ask Primer">
+              <Link to="/ask" aria-label={young ? "Search sample lessons" : "Ask Primer"}>
                 <PenLine />
-                <span>Ask Primer</span>
+                <span>{young ? "Search samples" : "Ask Primer"}</span>
               </Link>
             )}
             <Link to="/world" className="profile" aria-label="Your world">
@@ -290,7 +301,7 @@ export function Reader() {
         </header>
         {notice}
         <ResearchContext.Provider value={job}>
-          {(job.busy || job.result || job.alert) && state.audience !== "young" && (
+          {(job.busy || ready || job.alert) && state.audience !== "young" && (
             <aside className="job-status" role={job.alert ? "alert" : "status"}>
               {job.busy ? (
                 <>
@@ -301,12 +312,9 @@ export function Reader() {
                 </>
               ) : (
                 <>
-                  {job.result ? (
-                    <Link
-                      to={"/read/" + job.result.lesson.id + (job.result.deeper ? "#deeper" : "")}
-                      onClick={job.dismiss}
-                    >
-                      Ready · {job.result.lesson.title} <ArrowRight />
+                  {ready ? (
+                    <Link to={"/read/" + ready.lesson.id + (ready.deeper ? "#deeper" : "")} onClick={job.dismiss}>
+                      Ready · {ready.lesson.title} <ArrowRight />
                     </Link>
                   ) : (
                     job.alert
@@ -326,7 +334,7 @@ export function Reader() {
           </Link>
           {path === "/sources" ? (
             <Link to="/ask">
-              Ask Primer <ArrowRight />
+              {young ? "Search samples" : "Ask Primer"} <ArrowRight />
             </Link>
           ) : (
             <Link to="/sources">

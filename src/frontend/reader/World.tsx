@@ -70,7 +70,7 @@ export function World({
         <Art index={8} />
       </Link>
       <section>
-        <h2>Interests</h2>
+        <h2 id="interests">Interests</h2>
         {s.audience !== "young" && (
           <p>
             See a suggested question on{" "}
@@ -171,6 +171,7 @@ export function World({
         <label>
           Audience{" "}
           <select
+            id="audience"
             value={s.audience}
             onChange={(e) => {
               const audience = e.target.value as Shelf["audience"];
@@ -190,10 +191,19 @@ export function World({
           </select>
         </label>
         <small>
-          Optional. Young reader starts with simpler text and shows the edited collection only. This is a reading
-          preference, not a parental lock.
+          {s.audience === "young"
+            ? "Young reader hides personal lessons and turns off AI lesson creation and morning lessons. Your interests stay saved."
+            : "Young reader uses simpler text, hides personal lessons and turns off AI lesson creation and morning lessons."}{" "}
+          Anyone with access can change this preference.
         </small>
       </section>
+      {s.audience !== "young" && (
+        <p>
+          <Link className="under" to="/">
+            Back to Today <ArrowRight />
+          </Link>
+        </p>
+      )}
       {history.length > 0 && (
         <section>
           <h2>Looking back</h2>

@@ -61,7 +61,7 @@ On the private deployment, `POST /reader/research`, `POST /reader/morning` and `
 
 `useEditionJob` lives above the routed screens. It observes `GET /reader/jobs/:id`, keeps the key in session storage and recovers from `GET /reader` on a new device. Staying on the requesting page opens the result. Moving elsewhere adds it to the library and offers a link. A late response must never navigate away from a different page. Status reads are scoped by owner. Completed jobs drop the envelope. The next submission expires stalled jobs after 15 minutes and removes metadata older than two days. Local and split deployments without a workflow binding retain the streamed response.
 
-`shared/learning.ts` separates vocabulary from prior knowledge. Explicit familiarity overrides the recall estimate. Earlier public titles and aggregated recall signals guide the editor. Free-text quiz answers and unrelated private subjects stay out of prompts. Preserve the young reader collection-only rule.
+`shared/learning.ts` separates vocabulary from prior knowledge. Explicit familiarity overrides the recall estimate. Earlier public titles and aggregated recall signals guide the editor. Free-text quiz answers and unrelated private subjects stay out of prompts. Young reader hides generated lessons and disables live generation. Today and Trails explain that preference without inserting samples. Only explicit browsing, sample search, direct links, bookmarks and reviews can open curated material. Never use the collection as a fallback for an empty personal shelf. After leaving Young reader, reload the lists omitted by the API only after the preference write succeeds. Preserve newer queued edits.
 
 ### Reader budget
 

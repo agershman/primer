@@ -217,11 +217,6 @@
 .edition .return + .feature {
   padding-top: 14px;
 }
-.edition .pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 6%;
-}
 .edition .teaser {
   display: grid;
   grid-template-columns: 1.3fr 1fr;
@@ -488,8 +483,7 @@
     margin: 7px 0 12px;
   }
   .edition .feature,
-  .edition .welcome,
-  .edition .pair {
+  .edition .welcome {
     display: block;
     padding: 8px 0;
     min-height: 0;

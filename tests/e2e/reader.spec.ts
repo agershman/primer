@@ -8,13 +8,17 @@ import { mockApi } from "./api-mocks";
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "America/New_York" });
 const fixture = { state: emptyShelf, lessons: [], revision: 0, canResearch: true };
 
-test("ask, read, change depth, save and review without public research", async ({ page }) => {
+test("empty shelves keep sample search separate and allow explicit reading, saving and review", async ({ page }) => {
   const calls = await mockApi(page, { "/api/reader": fixture, "/api/reader/state": { revision: 1 } });
   await page.goto("/");
   await page.getByLabel("Your question").fill("How do I photograph birds in flight?");
   await page.getByText("Explore this question").click();
   await expect(page.getByText("Research this question")).toBeVisible();
-  await page.getByText("Related lesson").click();
+  await expect(page.getByText("Related lesson")).toHaveCount(0);
+  await expect(page.getByText("Surprise me")).toHaveCount(0);
+  await page.getByRole("navigation").getByText("Trails").click();
+  await page.getByText("Browse sample lessons").click();
+  await page.getByText("How to catch a bird in flight").click();
   await expect(page.getByRole("heading", { name: "How to catch a bird in flight" })).toBeVisible();
   await page.getByText("Go deeper").click();
   await expect(page.getByText("A closer look")).toBeVisible();

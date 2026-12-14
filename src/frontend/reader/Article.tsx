@@ -28,8 +28,9 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
   const followed = state.interests.includes(l.trail);
   const muted = state.muted.includes(l.id);
   useEffect(() => {
-    if (state.first || state.last !== today) update({ first: false, last: today, featured: l.id, edition: today });
-  }, [l.id, state.first, state.last, today, update]);
+    if (l.generated && (state.first || state.last !== today))
+      update({ first: false, last: today, featured: l.id, edition: today });
+  }, [l.generated, l.id, state.first, state.last, today, update]);
   return (
     <main className="measure article">
       <div className="spread">
@@ -48,6 +49,7 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
       </div>
       <section>
         <div className="eyebrow">
+          {!l.generated && "Sample lesson · "}
           {l.trail} {l.generated ? " · " + Math.max(1, Math.ceil(proseWords(l.body) / 200)) + " min read" : ""}
         </div>
         <h1>{l.title}</h1>
@@ -161,17 +163,23 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
           >
             {followed ? "Unfollow" : "Follow"} {l.trail}
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              update({
-                muted: muted ? state.muted.filter((k) => k !== l.id) : [...state.muted, l.id],
-                ...(state.featured === l.id ? { edition: null } : {}),
-              })
-            }
-          >
-            {muted ? "Show in Today" : "Skip in Today"}
-          </button>
+          {l.generated ? (
+            <button
+              type="button"
+              onClick={() =>
+                update({
+                  muted: muted ? state.muted.filter((k) => k !== l.id) : [...state.muted, l.id],
+                  ...(state.featured === l.id ? { edition: null } : {}),
+                })
+              }
+            >
+              {muted ? "Show in Today" : "Skip in Today"}
+            </button>
+          ) : (
+            <Link className="under" to="/collection">
+              Sample lessons
+            </Link>
+          )}
         </div>
         {canManage && l.generated && (
           <Link className="under" to="/world#morning">
@@ -180,7 +188,7 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
         )}
         {next && <Preview lesson={next} label="Next in this trail" />}
         <Link to="/ask" className="under">
-          Ask another question
+          {state.audience === "young" ? "Search samples" : "Ask another question"}
         </Link>
       </section>
     </main>

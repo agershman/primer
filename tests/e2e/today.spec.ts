@@ -176,6 +176,12 @@ test("Generate now opens one lesson and a confirmed clear preserves the selectio
     .toMatchObject({ revision: 2, state: { interests: ["Photography"] } });
   await page.getByRole("navigation").getByText("Trails").click();
   await expect(page.getByText(result.lesson.title)).toHaveCount(0);
+  await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
+  await page.getByRole("navigation").getByText("Today").click();
+  await expect(page.getByRole("button", { name: "Create lesson" })).toBeVisible();
+  await expect(page.getByText("Illustrated collection")).toHaveCount(0);
+  await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
+  expect(calls.byPath("/api/reader/research")).toHaveLength(0);
 });
 test("protects saved lessons by default and can include watches for one run without enabling the schedule", async ({
   page,

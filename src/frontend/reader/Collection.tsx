@@ -4,6 +4,35 @@ import type { Lesson, Shelf } from "../../shared/reading";
 import { Preview } from "./Illustration";
 import { Recall } from "./Recall";
 import type { Update } from "./useShelf";
+export function YoungReader({ interests, trails }: { interests: string[]; trails: boolean }) {
+  const names = new Intl.ListFormat("en").format(interests.slice(0, 3));
+  return (
+    <main className="measure">
+      <div className="eyebrow">Young reader</div>
+      <h1>{trails ? "Learning trails" : "What would you like to read?"}</h1>
+      <p>
+        Young reader uses a collection of edited lessons. Personal lessons are hidden and AI lesson creation is off.
+      </p>
+      {interests.length > 0 && (
+        <p>
+          {interests.length > 3
+            ? "Your " + interests.length + " interests are saved, including " + names
+            : names + (interests.length === 1 ? " is saved" : " are saved")}
+          .
+        </p>
+      )}
+      <Link to="/collection" className="action">
+        Browse sample lessons <ArrowRight />
+      </Link>
+      <p>
+        <Link className="under" to="/world#audience">
+          Reading preferences
+        </Link>
+      </p>
+    </main>
+  );
+}
+
 export function Trails({
   lessons,
   state: s,
@@ -19,13 +48,17 @@ export function Trails({
     <main className="measure">
       <div className="eyebrow">{samples ? "Illustrated collection" : "Your library"}</div>
       <h1>{samples ? "Sample lessons" : "Learning trails"}</h1>
-      <p>
-        Follow a subject, or{" "}
-        <Link className="under" to="/ask">
-          start with a question
-        </Link>
-        .
-      </p>
+      {samples ? (
+        <p>These examples are separate from your personal lessons.</p>
+      ) : (
+        <p>
+          Follow a subject, or{" "}
+          <Link className="under" to="/ask">
+            start with a question
+          </Link>
+          .
+        </p>
+      )}
       {!samples && (
         <section>
           <h2>Recent lessons</h2>
@@ -80,12 +113,12 @@ export function Saved({ saved }: { saved: Lesson[] }) {
     <main className="measure">
       <h1>Saved</h1>
       {saved.length ? (
-        saved.map((l) => <Preview key={l.id} lesson={l} label={l.trail} />)
+        saved.map((l) => <Preview key={l.id} lesson={l} label={l.generated ? l.trail : "Sample lesson · " + l.trail} />)
       ) : (
         <>
           <p>Tap the bookmark on a lesson to keep it here.</p>
           <Link className="action" to="/trails">
-            Browse the collection <ArrowRight />
+            Browse your trails <ArrowRight />
           </Link>
         </>
       )}

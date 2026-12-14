@@ -85,3 +85,56 @@ test("authenticated install manifest and native prompt are available from Your w
   await expect(page).toHaveTitle("Prompt opened");
   await expect(page.getByRole("button", { name: "Install Primer" })).toHaveCount(0);
 });
+
+test("Young reader keeps an empty edition personal and only opens samples on request", async ({ page }) => {
+  const saved = { ...state, audience: "young", featured: "flight", level: "simple" };
+  const calls = await mockApi(page, { "/api/reader": { ...reader, state: saved, lessons: [] } });
+  await page.goto("/");
+  await expect(page.getByText("Young reader", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Running and Panthers football/)).toBeVisible();
+  await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
+  await expect(page.getByText("Create lesson")).toHaveCount(0);
+  await page.getByRole("navigation").getByText("Trails").click();
+  await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
+  await expect(page.getByText("Photography")).toHaveCount(0);
+  await page.getByText("Browse sample lessons").click();
+  await expect(page.getByRole("heading", { name: "Sample lessons" })).toBeVisible();
+  await page.getByText("How to catch a bird in flight").click();
+  await expect(page.getByText(/Sample lesson · Photography/i)).toBeVisible();
+  await page.getByRole("navigation").getByText("Today").click();
+  await page.reload();
+  await expect(page.getByText("Young reader", { exact: true })).toBeVisible();
+  await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
+  expect(calls.byPath("/api/reader/research")).toHaveLength(0);
+  expect(calls.byPath("/api/reader/morning")).toHaveLength(0);
+  expect(calls.byPath("/api/reader/state")).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("switching audiences restores lessons and sources from the server without a manual refresh", async ({ page }) => {
+  let young = true;
+  const calls = await mockApi(page, {
+    "/api/reader": () =>
+      young
+        ? { ...reader, state: { ...state, audience: "young" }, lessons: [] }
+        : { ...reader, following: [{ id: "garden", kind: "publication", enabled: true, label: "Gardening" }] },
+    "/api/reader/state": ({ state, revision }: typeof reader) => {
+      young = String(state.audience) === "young";
+      return { revision: revision + 1 };
+    },
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Reading preferences" }).click();
+  await expect(page.getByLabel("Audience")).toBeInViewport();
+  await page.getByLabel("Audience").selectOption("adult");
+  await page.getByRole("navigation").getByText("Today").click();
+  await expect(page.getByRole("heading", { name: older.title })).toBeVisible();
+  await expect(page.getByText("Sources (1)")).toBeVisible();
+  await page.getByLabel("Your world").click();
+  await page.getByLabel("Audience").selectOption("young");
+  await page.getByRole("navigation").getByText("Today").click();
+  await expect(page.getByText("Young reader", { exact: true })).toBeVisible();
+  await expect(page.getByText(older.title)).toHaveCount(0);
+  await expect(page.getByText("Sources (1)")).toHaveCount(0);
+  expect(calls.byPath("/api/reader/research")).toHaveLength(0);
+});

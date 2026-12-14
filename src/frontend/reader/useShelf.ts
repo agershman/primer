@@ -64,14 +64,44 @@ export function useShelf() {
   const update = useCallback<Update>((changes) => {
     if (clearing.current || !current.current) return;
     const state = { ...current.current, ...changes };
+    const leavingYoung = current.current.audience === "young" && state.audience !== "young";
+    const enteringYoung = current.current.audience !== "young" && state.audience === "young";
+    if (enteringYoung) dailyRevision.current++;
     current.current = state;
-    setData((prev) => prev && { ...prev, state });
+    setData(
+      (prev) =>
+        prev &&
+        (enteringYoung
+          ? { ...prev, state, lessons: [], following: [], discoveries: [], activeJob: undefined }
+          : { ...prev, state }),
+    );
     setPending((v) => v + 1);
     queue.current = queue.current
       .then(async (revision) => {
         if (revision < 0) return -1;
         try {
-          return (await apiPost<{ revision: number }>("/reader/state", { state, revision })).revision;
+          const saved = await apiPost<{ revision: number }>("/reader/state", { state, revision });
+          // Young reader responses omit personal content. Wait for the new audience
+          // to be saved, then restore only the missing lists, never queued edits.
+          if (leavingYoung && current.current?.audience !== "young") {
+            try {
+              const restored = await apiGet<ReaderData>("/reader");
+              setData((prev) => {
+                if (!prev || prev.state.audience === "young") return prev;
+                const ids = new Set(prev.lessons.map((lesson) => lesson.id));
+                return {
+                  ...prev,
+                  following: restored.following,
+                  discoveries: restored.discoveries,
+                  activeJob: restored.activeJob,
+                  lessons: [...prev.lessons, ...restored.lessons.filter((lesson) => !ids.has(lesson.id))],
+                };
+              });
+            } catch {
+              setError("Reading preferences saved. Reload to see your lessons and sources.");
+            }
+          }
+          return saved.revision;
         } catch (e) {
           setError(
             String(e).includes("409")
