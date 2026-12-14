@@ -1,6 +1,7 @@
 import { type Excerpt, isSourceLink } from "../../shared/reader-sources.js";
 import type { ServiceId } from "../../shared/source-catalog.js";
 import { boundedText } from "./bounded-text.js";
+import { fetchWithoutRedirects } from "./fixed-fetch.js";
 
 // Private requests use fixed API origins and never follow redirects. No token,
 // provider response or channel contents may appear in errors.
@@ -24,9 +25,9 @@ export async function accountExcerpts({ service, token, scope }: AccountInput): 
     url: string,
     options: { authorization?: string; body?: object; headers?: Record<string, string> } = {},
   ): Promise<T> {
-    const res = await fetch(url, {
+    const res = await fetchWithoutRedirects(url, {
       method: options.body ? "POST" : "GET",
-      redirect: "error",
+
       signal: AbortSignal.timeout(7500),
       headers: {
         "User-Agent": "PrimerReader",

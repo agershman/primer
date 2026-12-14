@@ -1,3 +1,5 @@
+import { fetchWithoutRedirects } from "./fixed-fetch.js";
+
 // Public topics only. Construct every reference URL here from an article title
 // or revision returned by the source. Never accept a URL from a model or note.
 const wiki = "https://en.wikipedia.org";
@@ -18,7 +20,7 @@ function evidence(data: Article): Evidence | null {
 }
 
 async function get<T>(path: string) {
-  const res = await fetch(wiki + path, { headers, signal: AbortSignal.timeout(7000), redirect: "error" });
+  const res = await fetchWithoutRedirects(wiki + path, { headers, signal: AbortSignal.timeout(7000) });
   if (res.status === 404) return null;
   if (!res.ok) throw Error("Reference service unavailable");
   return res.json<T>();

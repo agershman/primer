@@ -1,6 +1,7 @@
 import { isSourceLink, type LinkPreview } from "../../../shared/reader-sources.js";
 import { boundedText } from "../../integrations/bounded-text.js";
 import { parseFeed } from "../../integrations/feeds.js";
+import { fetchWithoutRedirects } from "../../integrations/fixed-fetch.js";
 
 function resolveLink(raw: string | null, base: string) {
   if (!raw) return undefined;
@@ -140,7 +141,7 @@ export async function inspectLink(raw: string): Promise<LinkPreview> {
     if (!page.feed && new URL(url).pathname === "/") {
       const candidate = new URL("/feed", url).href;
       try {
-        const response = await fetch(candidate, { signal, redirect: "error" });
+        const response = await fetchWithoutRedirects(candidate, { signal });
         const xml = await boundedText(response);
         if (/<(rss|feed|rdf:RDF)\b/i.test(xml.slice(0, 1800)) && parseFeed(xml, "rss", 1).length) page.feed = candidate;
       } catch {

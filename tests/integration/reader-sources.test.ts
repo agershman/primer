@@ -128,7 +128,7 @@ it("protects account credentials and drops both key and daily data on disconnect
   expect(outbound).toHaveBeenCalledWith(
     expect.stringMatching(/^https:\/\/api.github.com\/repos\/studio\/atlas\/issues/),
     expect.objectContaining({
-      redirect: "error",
+      redirect: "manual",
       headers: expect.objectContaining({ Authorization: "Bearer " + token }),
     }),
   );
@@ -168,7 +168,7 @@ it("normalizes each provider's sample", async () => {
     outbound.mockResolvedValueOnce(Response.json(response));
     const [entry] = await accountExcerpts({ service, scope, token });
     expect(entry.text).toContain(page);
-    expect(outbound.mock.lastCall?.[1].redirect).toBe("error");
+    expect(outbound.mock.lastCall?.[1].redirect).toBe("manual");
   }
 });
 function upload(name: string, type: string) {
@@ -284,4 +284,36 @@ it("a one-off daily run refreshes only watched sources, without switching on aut
   expect(outbound.mock.calls[0][0]).toBe(feed);
   expect((await request()).data.state.morning).toBeUndefined();
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+it("validates Worker requests for feed discovery, preview and credentialed reads", async () => {
+  const homepage = "https://example.org/";
+  const seen: Request[] = [];
+  outbound.mockImplementation(async (target: string, init: RequestInit) => {
+    const req = new Request(target, init);
+    seen.push(req);
+    if (target === homepage) return new Response("<html><title>The garden</title><p>" + page + "</p></html>");
+    if (target === homepage + "feed") return new Response(xml);
+    return Response.json([{ title: "Winter gardens", body: page }]);
+  });
+  const inspected = await request<{ feed: string }>("/inspect", { url: homepage });
+  expect(inspected.data.feed).toBe(homepage + "feed");
+  const {
+    data: { id },
+  } = await request<{ id: string }>("/sources", { url: inspected.data.feed, label: "Sample" });
+  expect((await request("/sources/" + id + "/preview", {})).data).toMatchObject({ excerpts: [{ title: "Peas" }] });
+  expect((await request("/accounts", account)).status).toBe(201);
+  expect(seen.map((req) => req.redirect)).toEqual(["manual", "manual", "manual", "manual"]);
+  expect(seen.slice(0, 3).every((req) => !req.headers.has("authorization"))).toBe(true);
+  expect(seen[3].headers.get("authorization")).toBe("Bearer " + token);
+});
+it("does not follow a service redirect or pass its credentials to the next host", async () => {
+  outbound.mockImplementation(async (target: string, init: RequestInit) => {
+    const req = new Request(target, init);
+    expect(req.redirect).toBe("manual");
+    return new Response("Moved", { status: 307, headers: { location: "https://elsewhere.example.org/new" } });
+  });
+  expect((await request("/accounts", account)).status).toBe(422);
+  expect(outbound).toHaveBeenCalledTimes(1);
+  expect(await db.prepare("SELECT * FROM reader_accounts").first()).toBeNull();
 });

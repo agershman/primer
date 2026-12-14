@@ -3,6 +3,7 @@ import { account, accounts, watches } from "../db/reader-sources.js";
 import { listSourceInstances } from "../db/source-instance-queries.js";
 import { boundedText } from "../integrations/bounded-text.js";
 import { type FeedItem, parseFeed } from "../integrations/feeds.js";
+import { fetchWithoutRedirects } from "../integrations/fixed-fetch.js";
 import type { LLMClient } from "../integrations/llm/types.js";
 import { type AccountInput, accountExcerpts } from "../integrations/reader-accounts.js";
 import { sourceRegistry, type WorkContextItem } from "../sources/index.js";
@@ -53,8 +54,7 @@ export async function listSources(env: Env, user: SourceUser): Promise<SourceLis
 // forward cookies or send the reader's interests to a publisher.
 async function readPublication(url: string) {
   if (!isSourceLink(url)) throw Error("Invalid publication address");
-  const res = await fetch(url, {
-    redirect: "error",
+  const res = await fetchWithoutRedirects(url, {
     signal: AbortSignal.timeout(7000),
     headers: { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
   });

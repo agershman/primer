@@ -3,6 +3,7 @@ import { morningLesson } from "../../src/worker/services/morning";
 // ungrounded answer, or a retry must not change the wrong person's shelf.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { topicQuestion } from "../../src/shared/edition";
 import { collection } from "../../src/shared/collection";
 import { emptyShelf, type ReaderData } from "../../src/shared/reading";
 import worker from "../../src/worker/index";
@@ -180,7 +181,7 @@ it("starts neutral and only previews a saved publication on demand for the owner
     excerpts: [{ title: "Peas", text: "Peas\n\nGreen", url: "https://example.org/peas" }],
   });
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: "error" }));
+  expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: "manual" }));
   expect((await request()).data.state.notes).toEqual([]);
   await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
   expect((await request(preview, {})).status).toBe(403);
@@ -507,4 +508,75 @@ it("clears a lesson created before any shelf write without touching another read
   expect(reply.status).toBe(200);
   expect((await request()).data.lessons).toEqual([]);
   expect((await request("", undefined, "other@example.com")).data.lessons).toHaveLength(1);
+});
+
+it("runs the public Running question with the real Workers Request constructor", async () => {
+  const requests: Request[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    // Mock the upstream response only. A plain vi.fn never validates
+    // RequestInit and previously hid unsupported redirect modes.
+    const outgoing = new Request(url, init);
+    requests.push(outgoing);
+    expect(outgoing.redirect).toBe("manual");
+    return Response.json({
+      title: "Running",
+      revision: "1234",
+      extract:
+        "Running is a form of locomotion. A running stride has a period when both feet are off the ground. Walking usually keeps at least one foot on the ground.",
+    });
+  });
+  answers(
+    { appropriate: true, topics: ["Running"] },
+    {
+      title: "Inside a running stride",
+      trail: "Running",
+      intro: "Watch what happens between steps.",
+      body: "A runner can have both feet off the ground at once.\n\nA walker usually keeps one foot on the ground.",
+      simple: "Look at which feet touch the ground.",
+      deep: "There can be a gap between one foot lifting and the other landing.",
+      tryIt: "Imagine pausing a video between steps.",
+      question: "What might you see under both feet?",
+      answer: "There can be a gap under both feet.",
+    },
+    approved,
+  );
+  const { data } = await request<{ lesson: ReaderData["lessons"][number] }>("/research", {
+    ...inputs(),
+    question: topicQuestion("Running", []),
+  });
+  expect(requests.map((r) => r.url)).toEqual(["https://en.wikipedia.org/api/rest_v1/page/summary/Running"]);
+  expect(data.lesson.sources).toEqual([
+    { label: "Wikipedia · Running", url: "https://en.wikipedia.org/w/index.php?oldid=1234" },
+  ]);
+  expect(run).toHaveBeenCalledTimes(3);
+  for (const [, input] of run.mock.calls) {
+    expect(input.response_format).toEqual({ type: "json_object" });
+  }
+  expect(data.lesson.body).toContain("\n\n");
+});
+
+it("never retries or publishes an unreadable draft even in JSON mode", async () => {
+  answers({ appropriate: true, topics: ["Shutter speed"] });
+  run.mockResolvedValueOnce({ response: '{"title":"A shutter" "body":"missing comma"}' });
+  const result = await request<{ error: string }>("/research", inputs());
+  expect(result.data.error).toContain("couldn’t be confirmed");
+  expect(run).toHaveBeenCalledTimes(2);
+  expect((await request()).data.lessons).toEqual([]);
+});
+
+it("rejects a redirected summary and resolves the title inside Wikipedia without requesting the redirect target", async () => {
+  const contacted: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const req = new Request(url, init);
+    contacted.push(new URL(req.url).hostname);
+    if (url.includes("/page/summary/"))
+      return new Response(null, { status: 302, headers: { location: "https://elsewhere.example.org/" } });
+    return Response.json({
+      query: { pages: [{ title: "Shutter speed", lastrevid: 555, extract: collection[0].body }] },
+    });
+  });
+  answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+  const result = await request<{ lesson: ReaderData["lessons"][number] }>("/research", inputs());
+  expect(contacted).toEqual(["en.wikipedia.org", "en.wikipedia.org"]);
+  expect(result.data.lesson.sources[0].url).toContain("oldid=555");
 });

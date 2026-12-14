@@ -43,12 +43,16 @@ The owner can call `POST /reader/morning` with a fresh UUID and one explicit mod
 
 `POST /reader/lessons/clear` accepts a shelf revision and a nonempty, unique set of generated IDs. It checks ownership and membership before a D1 batch. Each delete checks the same revision as the guarded shelf write. A newer edit blocks all changes. Never implement this as a broad reset or delete the claim and billing ledgers. The client blocks edits during the batch and ignores pending daily responses.
 
+### Outbound requests in Workers
+
+Use `integrations/fixed-fetch.ts` for calls that must never follow redirects, including Wikipedia, feed previews, feed discovery and account APIs. Workers rejects `redirect: "error"` before sending the request. The helper requests manual handling and rejects all 3xx responses. The public link inspector has a separate loop that validates each redirect destination. When mocking fetch, construct a real `Request` in the Workers runtime before returning a fixture. A stub that accepts arbitrary options can hide production failures.
+
 ### What happens when someone asks a question
 
 1. The browser searches the available lessons. Choosing one consumes no AI quota.
 2. For a manual lesson the reader explicitly chooses a public question, saved passage or selected excerpt. The API validates the audience and reads a selected note only for its owner. A missing note stops the request.
 3. The service reserves a request ID for the user and UTC day before inference. Public requests use topic titles to retrieve reference text. Passage requests skip public lookup entirely.
-4. The writer returns structured text. A separate verification call checks support, relevance and suitability. Invalid output or an unknown source index ends the attempt without publishing. Both calls use the same model, which can repeat an error.
+4. Workers AI uses JSON mode for planning, drafting and verification. Validate the result of each stage with its schema. Invalid output stops the request without another model call. A separate verification call checks support, relevance and suitability. Invalid output or an unknown source index ends the attempt without publishing. Both calls use the same model, which can repeat an error.
 5. D1 writes the lesson and ready state together. The response streams whitespace until the final JSON. The notification records the outcome if the browser disconnects. Reopen Trails to see saved results.
 
 ### Reader budget

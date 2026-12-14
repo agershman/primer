@@ -14,6 +14,9 @@ import type {
 export class WorkersAdapter implements LLMClient {
   constructor(private ai: Env["AI"]) {}
   async createMessage(opts: CreateMessageOptions): Promise<NormalizedMessageResponse> {
+    return this.complete(opts, "text");
+  }
+  private async complete(opts: CreateMessageOptions, format: "text" | "json"): Promise<NormalizedMessageResponse> {
     if (opts.serverTools?.length) throw new Error("Hosted tools unavailable for this model");
     const messages = opts.messages.map((m) => ({
       role: m.role,
@@ -26,6 +29,8 @@ export class WorkersAdapter implements LLMClient {
       messages: [...(opts.system ? [{ role: "system", content: opts.system }] : []), ...messages],
       max_tokens: Math.min(opts.maxTokens ?? opts.spec.maxTokens ?? 1800, 4096),
       temperature: opts.spec.temperature ?? 0.2,
+      // A prompt alone can yield unescaped newlines or missing commas in lesson text.
+      ...(format === "json" ? { response_format: { type: "json_object" } } : {}),
     };
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -72,11 +77,14 @@ export class WorkersAdapter implements LLMClient {
     yield { type: "done" };
   }
   async generateJson<T>(opts: GenerateJsonOptions): Promise<GenerateJsonResult<T>> {
-    const { content, usage } = await this.createMessage({
-      ...opts,
-      system: opts.system + "\nReply with a single valid JSON object only. No Markdown.",
-      messages: [{ role: "user", content: opts.user }],
-    });
+    const { content, usage } = await this.complete(
+      {
+        ...opts,
+        system: opts.system + "\nReply with a single valid JSON object only. No Markdown.",
+        messages: [{ role: "user", content: opts.user }],
+      },
+      "json",
+    );
     const first = content[0];
     if (first?.type !== "text") throw new Error("Expected JSON");
     return { result: parseClaudeJson<T>(first.text), usage };
