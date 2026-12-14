@@ -345,7 +345,19 @@ describe("about statement (versioned persona) + AI refinement", () => {
     expect(pkg).toContain('"db:bootstrap:remote"');
   });
 
-  it("bootstrap script exists and seeds d1_migrations for existing migrations", async () => {
+  // Legacy names must never be marked as applied against the consolidated schema.
+  it("rejects the legacy migration chain before making any remote writes", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const run = spawnSync("/bin/bash", ["scripts/bootstrap-remote-migrations.sh"], {
+      encoding: "utf8",
+      // No Wrangler or Bun on PATH. A regression cannot touch a remote database.
+      env: { PATH: "/usr/bin:/bin" },
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("Refusing legacy bootstrap");
+  });
+
+  it("keeps the historical seed list for pre-consolidation checkouts", async () => {
     const sh = await read("scripts/bootstrap-remote-migrations.sh");
     expect(sh).toContain("CREATE TABLE IF NOT EXISTS d1_migrations");
     expect(sh).toContain("INSERT OR IGNORE INTO d1_migrations");
@@ -447,7 +459,7 @@ describe("about statement (versioned persona) + AI refinement", () => {
     // entry-point so a regression that drops zod is loud.
     expect(src).toContain("RefinePromptRequest");
     expect(src).toContain("parseBody(c.req.raw, RefinePromptRequest)");
-    expect(src).toContain('"claude-sonnet-4-20250514"');
+    expect(src).toContain('resolveModel(user.settings.signalSurfaceMap, "chat", c.env)');
     expect(src).toContain('"prompt_refinement"');
     expect(src).toContain("refined");
     expect(src).toContain("rationale");

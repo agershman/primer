@@ -198,6 +198,7 @@ export interface QuizData {
   concept: string;
   conceptId: string;
   conceptDepth: number;
+  confidence?: number | null;
   question: string;
   context: string | null;
   type: string;
@@ -208,7 +209,7 @@ export interface QuizAssessmentData {
   previousDepth: number;
   reasoning: string;
   gaps: { summary: string; specifics: string[] };
-  learningPath: Array<{ action: string; resource?: Resource }>;
+  learningPath: Array<{ action: string; resource?: Resource; resources?: Array<{ label: string; url: string }> }>;
   conceptUpdated: boolean;
 }
 

@@ -37,7 +37,7 @@ describe("focus-steering — additive refresh path", () => {
     expect(generateBlock).not.toMatch(/DELETE FROM briefings/);
     // The existing-briefing branch reuses existing.id rather than
     // generating a fresh one.
-    expect(generateBlock).toMatch(/briefingId = existing\.id/);
+    expect(generateBlock).toMatch(/briefingId = existing\?\.id \?\? genId\("briefing"\)/);
   });
 
   it("briefing-generator detects the additive-refresh path by querying existing pieces", async () => {

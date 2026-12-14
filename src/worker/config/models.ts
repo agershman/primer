@@ -6,7 +6,7 @@
  * new provider) is a single entry — analytics, cost estimation, settings
  * UI, and budget math all read from this same list.
  *
- * Pricing rates last verified: 2026-04-27.
+ * Anthropic 4.6 and Haiku rates checked 2026-12-13.
  *   - Anthropic: https://www.anthropic.com/pricing
  *   - OpenAI:    https://platform.openai.com/docs/pricing
  *   - Google:    https://ai.google.dev/pricing
@@ -15,6 +15,7 @@
  */
 
 import type { ModelSpec, ProviderId } from "../integrations/llm/types.js";
+import type { Env } from "../types.js";
 
 export type ModelTier = "fast" | "balanced" | "quality";
 
@@ -66,7 +67,7 @@ export const AVAILABLE_MODELS: readonly ModelEntry[] = [
     providerModel: "claude-haiku-4-5-20251001",
     label: "Claude Haiku 4.5",
     tier: "fast",
-    description: "Fast and cost-efficient. Matches Sonnet 4 on most tasks.",
+    description: "Fast and cost-efficient for classification and extraction.",
     pricing: {
       // Haiku 4.5 list pricing: $1 / 1M input, $5 / 1M output.
       // Cache: read 0.10x input, write 1.25x input.
@@ -81,14 +82,14 @@ export const AVAILABLE_MODELS: readonly ModelEntry[] = [
     contextWindow: 200_000,
   },
   {
-    id: "claude-sonnet-4-20250514",
+    id: "claude-sonnet-4-6",
     provider: "anthropic",
-    providerModel: "claude-sonnet-4-20250514",
-    label: "Claude Sonnet 4",
+    providerModel: "claude-sonnet-4-6",
+    label: "Claude Sonnet 4.6",
     tier: "balanced",
     description: "Balanced quality and speed. Good default for user-facing content.",
     pricing: {
-      // Sonnet 4 list pricing: $3 / 1M input, $15 / 1M output.
+      // Sonnet 4.6 list pricing: $3 / 1M input, $15 / 1M output.
       inputPer1M: 3,
       outputPer1M: 15,
       cacheReadPer1M: 0.3,
@@ -100,18 +101,18 @@ export const AVAILABLE_MODELS: readonly ModelEntry[] = [
     contextWindow: 200_000,
   },
   {
-    id: "claude-opus-4-20250514",
+    id: "claude-opus-4-6",
     provider: "anthropic",
-    providerModel: "claude-opus-4-20250514",
-    label: "Claude Opus 4",
+    providerModel: "claude-opus-4-6",
+    label: "Claude Opus 4.6",
     tier: "quality",
     description: "Highest quality, slowest, most expensive.",
     pricing: {
-      // Opus 4 list pricing: $15 / 1M input, $75 / 1M output.
-      inputPer1M: 15,
-      outputPer1M: 75,
-      cacheReadPer1M: 1.5,
-      cacheWritePer1M: 18.75,
+      // Opus 4.6 list pricing: $5 / 1M input, $25 / 1M output.
+      inputPer1M: 5,
+      outputPer1M: 25,
+      cacheReadPer1M: 0.5,
+      cacheWritePer1M: 6.25,
     },
     reasoning: "budget",
     supportsTools: true,
@@ -196,11 +197,11 @@ export type ModelOperation =
 export const DEFAULT_MODELS: Record<ModelOperation, ModelId> = {
   conceptExtraction: "claude-haiku-4-5-20251001",
   adjacentScoring: "claude-haiku-4-5-20251001",
-  teachingPiece: "claude-sonnet-4-20250514",
-  deepDive: "claude-sonnet-4-20250514",
+  teachingPiece: "claude-sonnet-4-6",
+  deepDive: "claude-sonnet-4-6",
   quizGeneration: "claude-haiku-4-5-20251001",
-  quizAssessment: "claude-sonnet-4-20250514",
-  chat: "claude-sonnet-4-20250514",
+  quizAssessment: "claude-sonnet-4-6",
+  chat: "claude-sonnet-4-6",
   // Classification-only — short JSON output, low temperature use case.
   // Haiku is more than capable here and keeps the per-piece overhead
   // negligible relative to the teaching-piece generation it gates.
@@ -211,6 +212,33 @@ export const DEFAULT_MODELS: Record<ModelOperation, ModelId> = {
   // default tier.
   focusScoring: "claude-haiku-4-5-20251001",
 };
+
+// New installations with just an OpenAI key must never silently select
+// Claude. An explicit provider choice stays explicit, even if its key
+// is later removed. Never fail over private source material on error.
+type ModelKeys = Partial<Pick<Env, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY">>;
+const OPENAI_DEFAULTS: Record<ModelOperation, ModelId> = {
+  conceptExtraction: "gpt-5-nano",
+  adjacentScoring: "gpt-5-nano",
+  teachingPiece: "gpt-5-mini",
+  deepDive: "gpt-5-mini",
+  quizGeneration: "gpt-5-nano",
+  quizAssessment: "gpt-5-mini",
+  chat: "gpt-5-mini",
+  continuationClassifier: "gpt-5-nano",
+  focusScoring: "gpt-5-nano",
+};
+
+export function defaultsFor(env?: ModelKeys) {
+  return env?.OPENAI_API_KEY && !env.ANTHROPIC_API_KEY ? OPENAI_DEFAULTS : DEFAULT_MODELS;
+}
+
+// Upgrade saved selections only. History and previously booked costs
+// must continue to refer to the original model.
+const RETIRED = new Map([
+  ["claude-sonnet-4-20250514", { replacement: "claude-sonnet-4-6", label: "Claude Sonnet 4" }],
+  ["claude-opus-4-20250514", { replacement: "claude-opus-4-6", label: "Claude Opus 4" }],
+]);
 
 /**
  * Catalog lookups.
@@ -244,6 +272,7 @@ export function lookupCatalogById(id: string): ModelEntry | null {
 export function resolveModel(
   signalSurfaceMap: Record<string, unknown> | null | undefined,
   operation: ModelOperation,
+  env?: ModelKeys,
 ): ModelSpec {
   const models = (signalSurfaceMap?.models ?? {}) as Record<string, unknown>;
   const raw = models[operation];
@@ -252,7 +281,7 @@ export function resolveModel(
   // catalog so a missing entry falls back to the default cleanly.
   if (raw && typeof raw === "object" && "provider" in raw && "model" in raw) {
     const spec = raw as Partial<ModelSpec> & { provider: ProviderId; model: string };
-    const entry = lookupCatalog(spec.provider, spec.model);
+    const entry = lookupCatalog(spec.provider, RETIRED.get(spec.model)?.replacement ?? spec.model);
     if (entry) {
       return {
         provider: entry.provider,
@@ -267,11 +296,12 @@ export function resolveModel(
   // Legacy form: stored as a bare model id string. Look it up in the
   // catalog to find the provider; fall through to default if not found.
   if (typeof raw === "string") {
-    const entry = lookupCatalogById(raw);
+    const entry = lookupCatalogById(RETIRED.get(raw)?.replacement ?? raw);
     if (entry) return { provider: entry.provider, model: entry.providerModel };
   }
 
-  const fallback = lookupCatalogById(DEFAULT_MODELS[operation]);
+  const defaultId = defaultsFor(env)[operation];
+  const fallback = lookupCatalogById(defaultId);
   if (!fallback) {
     // Catalog was misconfigured. Return the literal default id so callers
     // at least produce a coherent error from the provider rather than a
@@ -293,7 +323,7 @@ export function isValidModel(id: string): boolean {
 export function modelLabel(id: string | null | undefined): string {
   if (!id) return "Claude";
   const match = AVAILABLE_MODELS.find((m) => m.id === id || m.providerModel === id);
-  return match?.label ?? id;
+  return match?.label ?? RETIRED.get(id)?.label ?? id;
 }
 
 /**

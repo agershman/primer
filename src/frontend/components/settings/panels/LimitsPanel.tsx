@@ -19,7 +19,7 @@ export function LimitsPanel() {
 
       <Field
         label="Monthly budget cap"
-        hint="Generation halts when total AI spend (LLM + voice, across every provider) reaches this cap."
+        hint="Set zero to pause new briefings. Otherwise, they pause when estimated monthly AI spend reaches this amount. A run can overshoot it. Other actions, including chat and audio, can still incur charges."
       >
         <Card>
           <BudgetUsageSection cap={data.budgetCapMonthly} budget={budget} loading={budgetLoading} />
@@ -30,12 +30,12 @@ export function LimitsPanel() {
             </div>
             <input
               type="number"
-              min={1}
+              min={0}
               step={1}
               value={data.budgetCapMonthly}
               onChange={(e) => {
                 const v = Number(e.target.value);
-                if (v > 0) updateSettings({ budgetCapMonthly: v });
+                if (v >= 0 && e.target.value !== "") updateSettings({ budgetCapMonthly: v });
               }}
               className="w-full bg-surface border border-border rounded-md px-2.5 py-1.5 text-xs font-mono text-text-primary placeholder:text-text-faint outline-none focus:border-accent transition-colors"
             />
@@ -113,6 +113,7 @@ function BudgetUsageSection({
 
   return (
     <div className="mb-3">
+      {cap === 0 && <p className="mb-2 text-xs text-warning">Briefings paused. Set a positive budget to resume.</p>}
       {exceeded && (
         <div role="alert" className="mb-3 rounded-md bg-negative-dim border border-negative/30 px-3 py-2.5">
           <div className="text-[11px] font-semibold text-negative">Generation halted</div>

@@ -15,7 +15,7 @@ Two complementary mechanisms layered on the same generation promise:
 
 1. **Streaming response body.** The handler writes a single space byte immediately (resets the edge's first-byte timer), heartbeats a space every 25 s (well under any idle-connection limit), and finally writes the JSON result when generation finishes. The body remains valid JSON because heartbeats are pure whitespace; the frontend's `apiPost` parses leading whitespace fine.
 
-2. **`c.executionCtx.waitUntil(generationWithNotification)`.** Pins the generation promise to the worker's invocation lifetime so it survives client disconnect. A `briefing_generation` notification is created at the start of the request and transitions to `ready` / `failed` when generation completes — the bell catches up at its next poll regardless of which tab the user ends up on.
+2. **`c.executionCtx.waitUntil(generationWithNotification)`.** Pins the generation promise to the worker's invocation lifetime for up to 30 seconds after a client disconnect. A `briefing_generation` notification is created at the start of the request and transitions to `ready` / `failed` when generation completes — the bell catches up at its next poll regardless of which tab the user ends up on.
 
 Both consumers (the streaming response body's `await generationPromise` and the waitUntil hold) await the same source promise. Promises support multiple awaiters, so this isn't a fork — it's a fan-out.
 
@@ -24,7 +24,7 @@ Both consumers (the streaming response body's `await generationPromise` and the 
 **Wins:**
 
 - Long-running generations don't hit the 524 timeout (streaming bytes resets the edge timer).
-- Client disconnects don't kill the work in progress (waitUntil keeps the worker alive).
+- A disconnect allows up to 30 seconds for remaining work. Longer jobs can be interrupted.
 - The notification is the user-visible source of truth for "is it done" — consistent with deep dives and baseline calibration, both of which use the same pattern.
 - Cancellation still works via the cooperative `cancel_requested` flag — the generator checks at every step boundary and exits cleanly.
 
@@ -38,7 +38,7 @@ Both consumers (the streaming response body's `await generationPromise` and the 
 This was the load-bearing insight from a real production debugging session. Earlier versions of this ADR claimed `cpu_ms = 300000` would extend `waitUntil`'s post-response budget. That is wrong. Two separate Cloudflare runtime limits apply, and they are independent:
 
 1. **`cpu_ms`** — bounds the foreground request's CPU time. Configurable up to 300 s on Workers Paid. Subrequests (LLM API calls, D1 queries) don't burn CPU while waiting on the network, so setting this high is mostly free.
-2. **`waitUntil` post-response cap** — Cloudflare cancels any task pinned via `c.executionCtx.waitUntil(...)` **30 seconds after the response is sent**, regardless of `cpu_ms`. This is documented at [https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil](https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil).
+2. **`waitUntil` post-response cap** — Cloudflare cancels any task pinned via `c.executionCtx.waitUntil(...)` **up to 30 seconds after the response is sent or the client disconnects**, regardless of `cpu_ms`. This is documented at [https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil](https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil).
 
 When deep-dive generation was implemented as `waitUntil(generationPromise); return c.json({status:"generating"}, 202)`, every deep dive that took longer than 30 seconds was silently killed mid-LLM-call. The notification stayed `in_progress`, the piece stayed `has_deep_dive=-1`, and the bell spun forever. The Cloudflare warning surfaces as:
 

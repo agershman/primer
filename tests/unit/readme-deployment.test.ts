@@ -8,7 +8,7 @@
  *
  * The section covers what an ops person or individual deploying Primer
  * needs: which Cloudflare services we use, the configuration surface,
- * the auth model, security practices, and a low/medium/high cost
+ * the auth model, security practices, and a per-provider cost
  * estimate with an explicit pricing-date citation. It's content that
  * gets stale fast — a Cloudflare price change, an Anthropic model
  * rename, a new optional integration — so we pin the structural
@@ -100,7 +100,8 @@ describe("dev-docs/deploying.md — Deploying Primer (Cloudflare hosting)", () =
     expect(src).toMatch(/Security practices/i);
     expect(src).toMatch(/Read-only/);
     expect(src).toMatch(/Server gates/);
-    expect(src).toMatch(/Cost-bounded/i);
+    expect(src).toMatch(/Budget check/i);
+    expect(src).toMatch(/Set zero to pause/i);
     expect(src).toMatch(/usage_events/);
   });
 
@@ -108,21 +109,21 @@ describe("dev-docs/deploying.md — Deploying Primer (Cloudflare hosting)", () =
     const src = await read("dev-docs/deploying.md");
     expect(src).toMatch(/^# Deploying Primer \(Cloudflare hosting\)/m);
     // The user explicitly asked us to cite when pricing was last verified.
-    expect(src).toMatch(/April 2026/);
-    expect(src).toMatch(/as of April 2026/i);
+    expect(src).toMatch(/Planning estimates.*December 2026/);
   });
 
   it("cites at least the canonical pricing source URLs so readers can re-verify", async () => {
     const src = await read("dev-docs/deploying.md");
     // Workers + D1 + Workers AI pricing pages on developer.cloudflare.com.
-    expect(src).toContain("developer.cloudflare.com/workers/platform/pricing");
-    expect(src).toContain("developer.cloudflare.com/d1/platform/pricing");
+    expect(src).toContain("developers.cloudflare.com/workers/platform/pricing");
+    expect(src).toContain("developers.cloudflare.com/d1/platform/pricing");
     expect(src).toContain("developers.cloudflare.com/workers-ai/platform/pricing");
     // Cloudflare Access pricing.
     expect(src).toContain("cloudflare.com/teams-pricing");
     // Anthropic + OpenAI rate cards.
-    expect(src).toContain("docs.anthropic.com/en/about-claude/pricing");
-    expect(src).toContain("platform.openai.com/docs/pricing");
+    expect(src).toContain("platform.claude.com/docs/en/about-claude/pricing");
+    expect(src).toContain("developers.openai.com/api/docs/models/gpt-5-mini");
+    expect(src).toContain("developers.openai.com/api/docs/models/gpt-5-nano");
   });
 
   it("includes per-step token math so reviewers can audit the cost model", async () => {
@@ -138,19 +139,23 @@ describe("dev-docs/deploying.md — Deploying Primer (Cloudflare hosting)", () =
     expect(src).toMatch(/Per-briefing total[\s\S]{0,80}\$0\.34/);
   });
 
-  it("provides low / medium / high single-user monthly estimates", async () => {
+  // The old estimate mixed 22 and 30 runs and silently excluded web search.
+  it("prices each configuration for 30 active days with and without new hosting", async () => {
     const src = await read("dev-docs/deploying.md");
-    // Each tier is named in the table; daily / weekly / monthly
-    // breakdowns with explicit dollar figures.
-    expect(src).toMatch(/\*\*Low\*\*/);
-    expect(src).toMatch(/\*\*Medium\*\*/);
-    expect(src).toMatch(/\*\*High\*\*/);
-    // The table headers — daily / weekly / monthly — must be present
-    // so a reader gets all three time horizons.
-    expect(src).toMatch(/\| Tier \|.*Daily.*Weekly.*Monthly/);
-    // First-month total under the medium tier (the headline number
-    // we give as a "what does it actually cost" example).
-    expect(src).toMatch(/≈\$14\.20/);
+    expect(src).toContain("Monthly AI | Monthly with new Workers Paid");
+    const scenarios = [
+      ["GPT-5 nano and GPT-5 mini", 0.0359, 0],
+      ["GPT-5 nano and Claude Sonnet 4.6", 0.2469, 3.6],
+      ["Claude Haiku 4.5 and Sonnet 4.6", 0.3435, 3.6],
+    ] as const;
+    for (const [name, day, search] of scenarios) {
+      const row = src.split("\n").find(line => line.startsWith(`| ${name} |`));
+      const range = (base: number) => {
+        const money = (amount: number) => (Math.round((amount + 1e-9) * 100) / 100).toFixed(2);
+        return "$" + money(base) + (search ? "–" + money(base + search) : "");
+      };
+      expect(row).toContain(`| $${day} | ${range(day * 30)} | ${range(day * 30 + 5)} |`);
+    }
   });
 
   it("notes the multi-user extrapolation rule", async () => {

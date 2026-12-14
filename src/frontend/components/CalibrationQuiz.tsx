@@ -8,10 +8,12 @@ import { QuizAssessment } from "./QuizAssessment";
 
 interface CalibrationQuizProps {
   initialQuiz: QuizData;
+  inline?: boolean;
 }
 
-export function CalibrationQuiz({ initialQuiz }: CalibrationQuizProps) {
+export function CalibrationQuiz({ initialQuiz, inline = false }: CalibrationQuizProps) {
   const { quiz, assessment, submitting, submitAnswer, skipQuiz, fetchNext, clearAssessment } = useQuiz(initialQuiz);
+  const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [interim, setInterim] = useState("");
   const [dictating, setDictating] = useState(false);
@@ -30,11 +32,11 @@ export function CalibrationQuiz({ initialQuiz }: CalibrationQuizProps) {
               clearAssessment();
               setAnswer("");
               setInterim("");
-              await fetchNext();
+              if (!inline) await fetchNext();
             }}
             className="min-h-[44px] font-ui text-sm font-medium text-accent bg-accent-dim hover:bg-accent/20 rounded-md px-4 py-2 transition-colors"
           >
-            Next question →
+            {inline ? "Done" : "Next question →"}
           </button>
         </div>
       </div>
@@ -44,6 +46,14 @@ export function CalibrationQuiz({ initialQuiz }: CalibrationQuizProps) {
   if (!quiz) return null;
 
   const canSubmit = answer.trim().length > 0 && !submitting;
+  const submit = async (value: string) => {
+    setError(null);
+    try {
+      await submitAnswer(quiz.id, value);
+    } catch {
+      setError("Couldn’t assess your answer. Your draft is still here. Try again or reload to check its status.");
+    }
+  };
 
   return (
     <div>
@@ -52,7 +62,7 @@ export function CalibrationQuiz({ initialQuiz }: CalibrationQuizProps) {
       <div className="flex items-center gap-3 mb-3">
         <span className="font-ui text-sm font-medium text-text-primary">{quiz.concept}</span>
         <DepthIndicator depth={quiz.conceptDepth} />
-        <ConfidenceBadge confidence={quiz.conceptDepth / 5} />
+        {quiz.confidence != null && <ConfidenceBadge confidence={quiz.confidence} />}
       </div>
 
       <p className="font-display text-lg text-text-primary leading-snug mb-4">{quiz.question}</p>
@@ -87,10 +97,15 @@ export function CalibrationQuiz({ initialQuiz }: CalibrationQuizProps) {
         )}
       </div>
 
+      {error && (
+        <p role="alert" className="font-ui text-sm text-negative mt-2">
+          {error}
+        </p>
+      )}
       <div className="flex flex-col sm:flex-row gap-3 mt-3">
         <button
           onClick={async () => {
-            await submitAnswer(quiz.id, answer);
+            await submit(answer);
           }}
           disabled={!canSubmit}
           className={`min-h-[44px] rounded-md px-4 py-2 font-ui text-sm font-medium transition-colors ${
@@ -103,7 +118,7 @@ export function CalibrationQuiz({ initialQuiz }: CalibrationQuizProps) {
         </button>
         <button
           onClick={async () => {
-            await submitAnswer(quiz.id, "I don't know");
+            await submit("I don't know");
           }}
           disabled={submitting}
           className="min-h-[44px] rounded-md px-4 py-2 font-ui text-sm text-text-dim hover:text-text-primary hover:bg-surface-hover border border-border transition-colors"
@@ -111,10 +126,16 @@ export function CalibrationQuiz({ initialQuiz }: CalibrationQuizProps) {
           I don't know
         </button>
         <button
-          onClick={() => {
-            setAnswer("");
-            setInterim("");
-            skipQuiz(quiz.id);
+          disabled={submitting}
+          onClick={async () => {
+            try {
+              await skipQuiz(quiz.id, inline);
+              setAnswer("");
+              setInterim("");
+              setError(null);
+            } catch {
+              setError("Couldn’t skip this question. Please try again.");
+            }
           }}
           className="min-h-[44px] rounded-md border border-border-subtle px-4 py-2 font-ui text-sm text-text-faint hover:border-border hover:text-text-dim transition-colors"
         >

@@ -136,41 +136,14 @@ export async function generateDailyBriefing(
   const focusStatement = personaRow?.focus_statement ?? null;
   const aboutStatement = personaRow?.about_statement ?? null;
 
-  const budgetCap = parseFloat(env.BUDGET_CAP_MONTHLY || "35");
-  if (await isBudgetExceeded(db, userId, budgetCap)) {
-    // The cron path arrives here with no row pre-inserted, so a bare
-    // UPDATE silently no-ops and the user just sees yesterday's
-    // briefing with no explanation. INSERT-OR-REPLACE makes the
-    // budget-cap state explicit on today's row so the read endpoint
-    // can surface it.
-    const budgetMetadata = JSON.stringify({
-      step: "failed",
-      stepLabel: "Monthly budget cap exceeded",
-      reason: "monthly_budget_exceeded",
-    });
-    if (existingBriefingId) {
-      await db
-        .prepare(`UPDATE briefings SET status = 'failed', metadata = ?, updated_at = datetime('now') WHERE id = ?`)
-        .bind(budgetMetadata, briefingId)
-        .run();
-    } else {
-      await db
-        .prepare(
-          `INSERT OR REPLACE INTO briefings (id, user_id, briefing_date, generated_at, status, metadata, focus_version_id, created_at, updated_at)
-           VALUES (?, ?, ?, datetime('now'), 'failed', ?, ?, datetime('now'), datetime('now'))`,
-        )
-        .bind(briefingId, userId, today, budgetMetadata, focusVersionId)
-        .run();
-    }
-
-    return { briefingId, status: "failed" as const, pieceCount: 0, errors: ["Monthly budget cap exceeded"] };
-  }
-
+  // A retry of the scheduled event (or an earlier manual run) must
+  // never REPLACE today's row. D1 cascades that delete to every piece.
   if (!existingBriefingId) {
-    await db
+    const claim = await db
       .prepare(
-        `INSERT OR REPLACE INTO briefings (id, user_id, briefing_date, generated_at, status, metadata, focus_version_id, created_at, updated_at)
-         VALUES (?, ?, ?, datetime('now'), 'generating', ?, ?, datetime('now'), datetime('now'))`,
+        `INSERT INTO briefings (id, user_id, briefing_date, generated_at, status, metadata, focus_version_id, created_at, updated_at)
+       VALUES (?, ?, ?, datetime('now'), 'generating', ?, ?, datetime('now'), datetime('now'))
+       ON CONFLICT(user_id, briefing_date) DO NOTHING`,
       )
       .bind(
         briefingId,
@@ -180,16 +153,38 @@ export async function generateDailyBriefing(
         focusVersionId,
       )
       .run();
-  } else {
-    await db
-      .prepare("UPDATE briefings SET focus_version_id = ?, updated_at = datetime('now') WHERE id = ?")
-      .bind(focusVersionId, briefingId)
-      .run();
+    if (!claim.meta.changes) {
+      const prior = await db
+        .prepare("SELECT id FROM briefings WHERE user_id = ? AND briefing_date = ?")
+        .bind(userId, today)
+        .first<{ id: string }>();
+      return { briefingId: prior?.id ?? briefingId, status: "skipped", pieceCount: 0, errors: [] };
+    }
   }
 
-  const llm = llmClient(env);
-
   try {
+    // The env value seeds a new user's setting. Zero is a valid limit.
+    const budgetCap = userSettings?.budgetCapMonthly ?? parseFloat(env.BUDGET_CAP_MONTHLY || "35");
+    const blocked = (await isBudgetExceeded(db, userId, budgetCap))
+      ? { reason: "monthly_budget_exceeded", stepLabel: "Monthly budget cap exceeded" }
+      : !env.ANTHROPIC_API_KEY && !env.OPENAI_API_KEY
+        ? { reason: "missing_provider", stepLabel: "Configure an Anthropic or OpenAI API key before generating." }
+        : null;
+    if (blocked) {
+      await db
+        .prepare(`UPDATE briefings SET status = 'failed', metadata = ?, updated_at = datetime('now') WHERE id = ?`)
+        .bind(JSON.stringify({ step: "failed", ...blocked }), briefingId)
+        .run();
+      return { briefingId, status: "failed", reason: blocked.reason, pieceCount: 0, errors: [blocked.stepLabel] };
+    }
+    if (existingBriefingId) {
+      await db
+        .prepare("UPDATE briefings SET focus_version_id = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(focusVersionId, briefingId)
+        .run();
+    }
+
+    const llm = llmClient(env);
     // Step boundary timestamps for analytics. We record one row per pipeline
     // step (and one per teaching piece) into briefing_timings; aggregations
     // live in /api/analytics/*.
@@ -203,12 +198,12 @@ export async function generateDailyBriefing(
 
     const surfaceMap = (userSettings?.signalSurfaceMap ?? {}) as Record<string, unknown>;
 
-    const conceptExtractionSpec = resolveModel(surfaceMap, "conceptExtraction");
-    const adjacentScoringSpec = resolveModel(surfaceMap, "adjacentScoring");
-    const teachingPieceSpec = resolveModel(surfaceMap, "teachingPiece");
-    const quizGenerationSpec = resolveModel(surfaceMap, "quizGeneration");
-    const continuationSpec = resolveModel(surfaceMap, "continuationClassifier");
-    const focusScoringSpec = resolveModel(surfaceMap, "focusScoring");
+    const conceptExtractionSpec = resolveModel(surfaceMap, "conceptExtraction", env);
+    const adjacentScoringSpec = resolveModel(surfaceMap, "adjacentScoring", env);
+    const teachingPieceSpec = resolveModel(surfaceMap, "teachingPiece", env);
+    const quizGenerationSpec = resolveModel(surfaceMap, "quizGeneration", env);
+    const continuationSpec = resolveModel(surfaceMap, "continuationClassifier", env);
+    const focusScoringSpec = resolveModel(surfaceMap, "focusScoring", env);
     // Persisted on the briefing row for analytics. Stored as a flat
     // `<operation>: <model>` map for backwards compatibility with older
     // briefings; PR 2 will widen this to capture provider + reasoning.
@@ -435,6 +430,7 @@ export async function generateDailyBriefing(
       { newConceptIds: [], existingConceptIds: [], usage: { inputTokens: 0, outputTokens: 0 } },
     );
     if (extractionStep.error) errors.push(extractionStep.error);
+    if (extractionStep.data.failedBatches) errors.push("concept_extraction");
 
     // Reconstruct the per-filter bucket layout the extractor used so
     // the trace can show "items from <source> were extracted under
@@ -578,6 +574,8 @@ export async function generateDailyBriefing(
             // `enabled_source_ids` load (now fixed) used to land
             // here and silently produce zero adjacent candidates.
             enabledSourceIds: userSettings?.enabledSourceIds,
+            relevanceThreshold: userSettings?.relevanceThreshold,
+            nearMissFloor: userSettings?.nearMissFloor,
           },
           env,
         );
@@ -1065,6 +1063,7 @@ export async function generateDailyBriefing(
     // position so preserved pieces keep their order and new ones
     // appear at the end.
     let position = maxExistingPosition + 1;
+    const writtenByConcept = new Map<string, string>();
     const pieceDetails: string[] = [];
     // Drafts the continuation classifier flagged as REDUNDANT — surfaced
     // to the briefing header as a "no new movement" chip so the user
@@ -1361,6 +1360,8 @@ export async function generateDailyBriefing(
             )
             .run();
 
+          if (target.conceptId) writtenByConcept.set(target.conceptId, pieceId);
+
           // Batched per-piece resource inserts. A teaching piece
           // typically carries 3–5 resources; serial INSERTs ran a
           // round-trip per row, batching collapses them into a single
@@ -1413,7 +1414,7 @@ export async function generateDailyBriefing(
     // on top would be confusing noise.
     const lowestDepthTarget = isAdditiveRefresh
       ? undefined
-      : selected.filter((t) => t.conceptId).sort((a, b) => a.depthScore - b.depthScore)[0];
+      : selected.filter((t) => writtenByConcept.has(t.conceptId)).sort((a, b) => a.depthScore - b.depthScore)[0];
 
     if (lowestDepthTarget?.conceptId) {
       const quizStep = await safeStep(
@@ -1430,11 +1431,6 @@ export async function generateDailyBriefing(
 
       if (quizStep.data) {
         const quizId = genId("quiz");
-        const pieceForConcept = await db
-          .prepare(`SELECT id FROM teaching_pieces WHERE briefing_id = ? AND concepts LIKE ? LIMIT 1`)
-          .bind(briefingId, `%${lowestDepthTarget.conceptId}%`)
-          .first<{ id: string }>();
-
         await db
           .prepare(
             `INSERT INTO calibration_quizzes
@@ -1446,10 +1442,10 @@ export async function generateDailyBriefing(
             quizId,
             userId,
             lowestDepthTarget.conceptId,
-            pieceForConcept?.id ?? null,
+            writtenByConcept.get(lowestDepthTarget.conceptId) ?? null,
             quizStep.data.question,
-            quizStep.data.context,
-            JSON.stringify(quizStep.data.expectedDepthIndicators),
+            quizStep.data.context ?? null,
+            JSON.stringify(quizStep.data.expectedDepthIndicators ?? {}),
             quizStep.data.modelUsed,
           )
           .run();
@@ -1528,13 +1524,17 @@ export async function generateDailyBriefing(
     //   - all_pieces_failed: candidates existed but every LLM call errored
     //   - partial:           some pieces persisted but errors occurred
     // When pieces > 0 and no errors, no reason is set.
-    const totalPieces = position;
-    const status = errors.length > 0 ? "partial" : "generated";
-    const noContentReason = classifyNoContentReason({
-      totalPieces,
-      selectedCount: selected.length,
-      errorCount: errors.length,
-    });
+    const addedPieces = position - (maxExistingPosition + 1);
+    const totalPieces = existingPieces.length + addedPieces;
+    const status = errors.length === 0 ? "generated" : addedPieces > 0 ? "partial" : "failed";
+    const noContentReason =
+      status === "failed" && selected.length === 0
+        ? "source_error"
+        : classifyNoContentReason({
+            totalPieces: addedPieces,
+            selectedCount: selected.length,
+            errorCount: errors.length,
+          });
 
     await db
       .prepare(
@@ -1551,6 +1551,7 @@ export async function generateDailyBriefing(
           adjacentItemsScored: adjacentStep.data.relevant.length + adjacentStep.data.nearMisses.length,
           errors,
           totalPieces,
+          addedPieces,
           candidateCount: candidates.length,
           selectedCount: selected.length,
           ...(noContentReason ? { reason: noContentReason } : {}),
@@ -1564,7 +1565,9 @@ export async function generateDailyBriefing(
     return {
       briefingId,
       status,
-      pieceCount: position,
+      pieceCount: totalPieces,
+      addedPieces,
+      reason: noContentReason ?? undefined,
       errors,
     };
   } catch (err) {
@@ -1574,7 +1577,17 @@ export async function generateDailyBriefing(
         .prepare(`UPDATE briefings SET status = 'failed', metadata = ?, updated_at = datetime('now') WHERE id = ?`)
         .bind(JSON.stringify({ step: "cancelled", stepLabel: "Generation cancelled", reason: "cancelled" }), briefingId)
         .run();
-      return { briefingId, status: "failed" as const, pieceCount: 0, errors: ["cancelled"] };
+      return { briefingId, status: "failed" as const, reason: "cancelled", pieceCount: 0, errors: ["cancelled"] };
+    }
+    // Scheduled invocations have no HTTP handler to finalize a fatal error.
+    if (!existingBriefingId) {
+      await db
+        .prepare(`UPDATE briefings SET status = 'failed', metadata = ?, updated_at = datetime('now') WHERE id = ?`)
+        .bind(
+          JSON.stringify({ step: "failed", reason: "generation_error", stepLabel: "Scheduled generation failed" }),
+          briefingId,
+        )
+        .run();
     }
     throw err;
   }

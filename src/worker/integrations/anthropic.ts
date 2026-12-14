@@ -132,7 +132,7 @@ export class AnthropicClient {
   async generateJson<T>(
     system: string,
     userMessage: string,
-    model = "claude-sonnet-4-20250514",
+    model = "claude-sonnet-4-6",
     maxTokens = 8192,
   ): Promise<{ result: T; usage: LegacyUsage }> {
     const { result, usage } = await this.adapter.generateJson<T>({

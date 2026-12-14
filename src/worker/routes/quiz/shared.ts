@@ -339,7 +339,7 @@ export async function runAssessment(
 
   const previousDepth = quiz.depth_score ?? 0;
   const llm = llmClient(env);
-  const spec = resolveModel(settings as Record<string, unknown> | null | undefined, "quizAssessment");
+  const spec = resolveModel(settings as Record<string, unknown> | null | undefined, "quizAssessment", env);
 
   const result = await assessQuizAnswer(
     db,
@@ -357,7 +357,7 @@ export async function runAssessment(
     .prepare(
       `UPDATE calibration_quizzes
        SET assessed_depth = ?, assessment_reasoning = ?, assessment_gaps = ?,
-           assessment_learning_path = ?, model_used = ?
+           assessment_learning_path = ?, model_used = ?, status = 'answered', completed_at = datetime('now')
        WHERE id = ? AND user_id = ?`,
     )
     .bind(

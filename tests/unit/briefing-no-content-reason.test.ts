@@ -87,7 +87,7 @@ class FakeD1 {
             }
 
             // Pending quiz lookup — none in these tests.
-            if (normalized.startsWith("SELECT * FROM calibration_quizzes")) {
+            if (normalized.includes("FROM calibration_quizzes q")) {
               return null as T | null;
             }
 
@@ -108,7 +108,7 @@ class FakeD1 {
               return { results: results as unknown as T[] };
             }
 
-            if (normalized.startsWith("SELECT * FROM piece_resources WHERE teaching_piece_id = ?")) {
+            if (normalized.includes("FROM piece_resources r")) {
               return { results: [] as T[] };
             }
 

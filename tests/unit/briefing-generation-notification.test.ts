@@ -16,9 +16,8 @@
  *     row, BEFORE calling the generator.
  *   - The generation promise is wrapped with success / failure handlers
  *     that transition the notification to `ready` / `failed`.
- *   - The wrapped promise is pinned to `c.executionCtx.waitUntil`, so
- *     the work survives the client disconnect — this is the whole
- *     point of the contract.
+ *   - The wrapped promise gets up to 30 seconds of grace on disconnect
+ *     via `c.executionCtx.waitUntil`. This does not guarantee completion.
  *   - Stale `in_progress` rows from a previous run get dismissed at
  *     the start of the new request so the bell never shows two
  *     in-flight briefing notifications at once.
@@ -145,15 +144,10 @@ describe("POST /briefing/generate — work survives client disconnect", () => {
 });
 
 describe("POST /briefing/generate — notification transitions on completion", () => {
-  it("success arm reads the briefing's final status before transitioning", async () => {
+  it("the bell and stream use the same resolved status even if a retry has already changed the row", async () => {
     const src = await readSrc("src/worker/routes/briefing.ts");
-    // `partial` is a real outcome (some pieces succeeded, others
-    // didn't) and the bell wording should match. Reading the row
-    // back is the cheapest way to know which arm to take without
-    // changing the generator's return type.
-    expect(src).toMatch(
-      /SELECT status FROM briefings WHERE id = \? AND user_id = \?[\s\S]{0,500}status === "generated"[\s\S]{0,800}status === "partial"/,
-    );
+    expect(src).toMatch(/generationPromise\.then\([\s\S]{0,300}const \{ status, reason \} = result/);
+    expect(src).toMatch(/const \{ status, reason, addedPieces \} = await generationPromise/);
   });
 
   it("transitions to ready with title 'Today's briefing is ready' on success", async () => {

@@ -1,6 +1,8 @@
 import { Hono } from "hono";
-import { resolveModel } from "../config/models.js";
+import { lookupCatalogById, resolveModel } from "../config/models.js";
 import { genId } from "../db/queries.js";
+import { isProviderConfigured } from "../integrations/llm/dispatcher.js";
+import { assertAdmin } from "../middleware/require-admin.js";
 import { createChatStream, placeholderChatTitle, respondToChat } from "../services/chat-responder.js";
 import { audioErrorResponse, chatMarkdownToSpeech, generateTtsResponse, resolveTtsModel } from "../services/tts.js";
 import type { Env, UserContext } from "../types.js";
@@ -139,10 +141,28 @@ chatRoutes.get("/chat/threads/:id/messages", async (c) => {
   });
 });
 
+// The picker affects the destination of chat context and the cost of the call.
+// Check both routes before persisting a message or invoking any provider.
+function validateMessage(user: UserContext, env: Env, body: { content: string; model?: string }): Response | null {
+  if (typeof body?.content !== "string" || !body.content.trim()) {
+    return Response.json({ error: "A message is required" }, { status: 400 });
+  }
+  if (body.model === undefined) return null;
+  const block = assertAdmin(user);
+  if (block) return block;
+  const entry = typeof body.model === "string" && lookupCatalogById(body.model);
+  if (!entry || !isProviderConfigured(entry.provider, env)) {
+    return Response.json({ error: "Selected chat model is unavailable" }, { status: 400 });
+  }
+  return null;
+}
+
 chatRoutes.post("/chat/threads/:id/messages", async (c) => {
   const user = c.get("user");
   const threadId = c.req.param("id");
-  const body = await c.req.json<{ content: string; pageContext?: string }>();
+  const body = await c.req.json<{ content: string; pageContext?: string; model?: string }>();
+  const invalid = validateMessage(user, c.env, body);
+  if (invalid) return invalid;
 
   const thread = await c.env.DB.prepare(`SELECT id, title FROM chat_threads WHERE id = ? AND user_id = ?`)
     .bind(threadId, user.userId)
@@ -177,7 +197,11 @@ chatRoutes.post("/chat/threads/:id/messages", async (c) => {
       .run();
   }
 
-  const chatModel = resolveModel(user.settings?.signalSurfaceMap as Record<string, unknown> | null | undefined, "chat");
+  const chatModel = resolveModel(
+    user.settings?.signalSurfaceMap as Record<string, unknown> | null | undefined,
+    "chat",
+    c.env,
+  );
 
   let assistantContent: string;
   let generatedThreadTitle: string | null = null;
@@ -191,9 +215,10 @@ chatRoutes.post("/chat/threads/:id/messages", async (c) => {
       body.pageContext ?? thread.title,
       // Pass the bare model id; respondToChat re-resolves it through
       // the catalog so the spec drives provider dispatch.
-      chatModel.model,
+      body.model ?? chatModel.model,
       { aboutStatement: user.aboutStatement, focusStatement: user.focusStatement },
       isFirstExchange,
+      userMsgId,
     );
     assistantContent = resp.content;
     generatedThreadTitle = resp.threadTitle ?? null;
@@ -246,7 +271,9 @@ chatRoutes.post("/chat/threads/:id/messages", async (c) => {
 chatRoutes.post("/chat/threads/:id/messages/stream", async (c) => {
   const user = c.get("user");
   const threadId = c.req.param("id");
-  const body = await c.req.json<{ content: string; pageContext?: string }>();
+  const body = await c.req.json<{ content: string; pageContext?: string; model?: string }>();
+  const invalid = validateMessage(user, c.env, body);
+  if (invalid) return invalid;
 
   const thread = await c.env.DB.prepare(`SELECT id, title FROM chat_threads WHERE id = ? AND user_id = ?`)
     .bind(threadId, user.userId)
@@ -278,7 +305,11 @@ chatRoutes.post("/chat/threads/:id/messages/stream", async (c) => {
       .run();
   }
 
-  const chatModel = resolveModel(user.settings?.signalSurfaceMap as Record<string, unknown> | null | undefined, "chat");
+  const chatModel = resolveModel(
+    user.settings?.signalSurfaceMap as Record<string, unknown> | null | undefined,
+    "chat",
+    c.env,
+  );
 
   const stream = createChatStream(
     c.env.DB,
@@ -288,7 +319,7 @@ chatRoutes.post("/chat/threads/:id/messages/stream", async (c) => {
     body.content,
     userMsgId,
     body.pageContext ?? thread.title,
-    chatModel.model,
+    body.model ?? chatModel.model,
     { aboutStatement: user.aboutStatement, focusStatement: user.focusStatement },
     isFirstExchange,
   );

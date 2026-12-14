@@ -25,23 +25,29 @@ Both are versioned with full history, per-version analytics, and a one-click **�
 ### Install
 
 ```bash
-git clone <repo-url> && cd primer
+git clone https://github.com/agershman/primer.git && cd primer
 bun install
 ```
 
+### Try the demo without credentials
+
+After installing dependencies, run `bun run demo` and open [localhost:5181](http://localhost:5181). Try the sample feed and an inline question. Demo answers use an example assessment. Chat and live generation require the Worker. The full app uses a separate port so the demo setting stays isolated.
+
 ### Configure the API Worker
 
-Copy the example config and fill in your Cloudflare account details:
+Copy the template with `cp wrangler.api.example.toml wrangler.api.toml`. For production, fill in the D1 ID, Access team domain and audience, and restrict the allowlist to your own email. Remove unused placeholder values. Set `GITHUB_ORG` only if using GitHub.
 
-```bash
-cp wrangler.api.example.toml wrangler.api.toml
+For local development only, add these values to the gitignored `.dev.vars` file. Keep development identity overrides out of the deployed configuration.
+
+```dotenv
+PRIMER_AUTH_MODE=dev-header
+PRIMER_DEV_USER=test@example.com
+ALLOWED_EMAILS=test@example.com
 ```
-
-Edit `wrangler.api.toml` and replace the `<placeholders>` — at minimum, set `database_id` to your D1 database ID, `PRIMER_DEV_USER` to your email, and `GITHUB_ORG` to your GitHub org or username. See [Application Variables](#application-variables-wranglerapitoml) for the full reference.
 
 ### Configure API Keys
 
-Create a `.dev.vars` file in the project root:
+Add the keys you use to the same local `.dev.vars` file. Omit unused keys.
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...
@@ -49,11 +55,11 @@ LINEAR_API_KEY=lin_api_...
 SLACK_TOKEN=xoxp-...
 INCIDENT_IO_API_KEY=...
 GITHUB_TOKEN=ghp_...           # optional — enables GitHub PR / issue context
-OPENAI_API_KEY=sk-proj-...     # optional — adds OpenAI voices to the TTS picker
+OPENAI_API_KEY=sk-proj-...     # GPT-5 family and OpenAI voices
 ELEVENLABS_API_KEY=sk_...      # optional — adds ElevenLabs voices (Rachel, Adam, Domi, Antoni in multilingual / turbo / flash tiers)
 ```
 
-**At least one LLM provider key is required** — `ANTHROPIC_API_KEY` (Claude family) or `OPENAI_API_KEY` (GPT-5 family). Both can be set to mix providers per operation. The rest are optional but strongly recommended — without Linear, Slack, and GitHub tokens, briefings will rely entirely on external sources.
+**At least one LLM provider key is required** — `ANTHROPIC_API_KEY` (Claude family) or `OPENAI_API_KEY` (GPT-5 family). Both can be set to mix providers per operation. An OpenAI-only install defaults to GPT-5 nano and mini. With an Anthropic key the defaults are Haiku 4.5 and Sonnet 4.6. Existing explicit provider selections still require the corresponding keys. Enable and configure a source before generating. For GitHub, set your username in Settings. The feed list starts empty.
 
 **Per-integration walkthroughs** — credential format, step-by-step setup in each provider's dashboard, **the exact permissions Primer needs** (Slack scopes, GitHub PAT permissions, OpenAI per-key restricted permissions, etc.), how to set the Cloudflare secret, and how to verify — live under `src/frontend/help/credentials/` and on the running app at `/help/credentials/overview`. Start there if you're standing the deployment up for the first time, or if a security reviewer asks why a particular permission is requested. Primer is a strictly read-only consumer of every external service.
 
@@ -77,7 +83,7 @@ bun run db:reset
 bun run dev
 ```
 
-This starts both the Cloudflare Worker (port 8787) and the Vite dev server (port 5173) concurrently. The Vite dev server proxies `/api` requests to the worker.
+This starts both the Cloudflare Worker (port 8787) and the Vite dev server (port 5180) concurrently. The Vite dev server proxies `/api` requests to the worker.
 
 ### Tests
 
@@ -191,13 +197,13 @@ The following `[vars]` are pre-configured with sensible defaults in the example 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `BUDGET_CAP_MONTHLY` | `35` | Max monthly AI spend (USD) across **all providers and modalities** — LLM tokens (Anthropic Claude + OpenAI GPT-5 today, more providers expansion-ready) plus TTS characters (Cloudflare Aura / MeloTTS, OpenAI, ElevenLabs). Read from the unified `usage_events` ledger. |
+| `BUDGET_CAP_MONTHLY` | `35` | Initial per-user budget in USD. Settings controls the saved limit. Zero pauses new briefings. In-flight work and other AI actions can still cost money. |
 | `RETENTION_DAYS` | `365` | Briefing/piece retention |
 | `NEAR_MISS_RETENTION_DAYS` | `30` | Near-miss retention |
 | `RELEVANCE_THRESHOLD` | `0.4` | Min score to become a teaching piece |
 | `NEAR_MISS_FLOOR` | `0.25` | Min score to be captured as a near miss |
 
-The example also ships with `[limits] cpu_ms = 300000` (5 minutes — the Workers Paid maximum). **Do not lower this.** Long-running operations (deep dives, briefing generation, baseline calibration prep) all run under `c.executionCtx.waitUntil(...)` and share the worker's CPU budget. The default 30s gets cancelled mid-run and the user sees notifications that never flip to `ready`. See [ADR 0005](dev-docs/adrs/0005-streaming-plus-waituntil.md) for the full reasoning. There's no extra usage charge for raising this — `cpu_ms` is a ceiling, not a target, and LLM calls are subrequests that don't burn CPU during the wait.
+The example sets `cpu_ms = 300000`, the Workers Paid CPU ceiling. Streaming keeps long requests open while connected. A disconnected client leaves at most 30 seconds for `waitUntil` work. See [ADR 0005](dev-docs/adrs/0005-streaming-plus-waituntil.md).
 
 ### Source Configuration
 
@@ -220,35 +226,9 @@ For deeper extension work — adding an LLM adapter, TTS adapter, source provide
 
 ## CI/CD
 
-GitHub Actions handles checks on PRs and continuous deployment on merges to `main`.
+[GitHub Actions](.github/workflows/checks.yml) runs checks on pull requests, pushes to main and manual dispatch. Deployment is manual. No Cloudflare token is required for checks.
 
-| Workflow | File | Trigger |
-|---|---|---|
-| Checks | [`.github/workflows/checks.yml`](.github/workflows/checks.yml) | Every PR (and manual dispatch) — lint, typecheck, vitest, vite build |
-| Deploy | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) | Push to `main` (and manual dispatch) — runs the same checks, then applies D1 migrations, deploys the API worker, and deploys Pages |
-
-### Required GitHub repo secrets
-
-Set these once in the repo's **Settings → Secrets and variables → Actions**. Cloudflare's official secret-creation guidance is at https://developers.cloudflare.com/workers/wrangler/ci-cd/.
-
-- **`CLOUDFLARE_API_TOKEN`** — A scoped API token with these permissions on your Cloudflare account:
-  - **Account**: `Workers Scripts:Edit`, `Workers KV Storage:Edit`, `D1:Edit`, `Cloudflare Pages:Edit`, `AI:Edit`
-  - **Zone**: none required for Primer (no zone-level config)
-- **`CLOUDFLARE_ACCOUNT_ID`** — Your Cloudflare account ID (found in the dashboard under **Workers & Pages → Overview**)
-
-The token only authenticates the deploy runner; the worker's own runtime secrets (`ANTHROPIC_API_KEY`, `LINEAR_API_KEY`, `SLACK_TOKEN`, `INCIDENT_IO_API_KEY`, `GITHUB_TOKEN`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`) live on the worker itself via `wrangler secret put` and never need to reach GitHub.
-
-### One-time bootstrap (existing remote D1 → wrangler migrations runner)
-
-Because production D1 already has the schema in place from manual `wrangler d1 execute` runs before CI/CD existed, you need to seed the `d1_migrations` tracking table once so the runner doesn't try to re-apply 0001–0010:
-
-```bash
-bun run db:bootstrap:remote
-```
-
-This runs [`scripts/bootstrap-remote-migrations.sh`](scripts/bootstrap-remote-migrations.sh), which inserts one row per existing migration into `d1_migrations` on remote. After that, every `bun run db:migrate:remote` (and every CI deploy) sees the existing migrations as applied and only runs new ones.
-
-The script is idempotent — re-running it is safe.
+For a new database use `bun run db:migrate:remote` after checking the target. On an old installation, back up the database, inspect its schema and read `bun run db:status:remote` first. The legacy bootstrap script references an obsolete migration chain and refuses to run against this checkout.
 
 ### Recommended branch protection
 
@@ -262,7 +242,7 @@ These can't be set via committed config — only via the GitHub repo UI or `gh a
 
 ### Deploying manually
 
-The `bun run deploy` / `deploy:api` / `deploy:ui` scripts still work for ad-hoc local deploys, mirroring exactly what CI does. Useful for testing a config change before merging, or for emergency rollouts when CI is busy.
+Use an authenticated Wrangler session with the intended account and review [production setup](dev-docs/deploying.md#production-setup-one-time) first.
 
 ```bash
 bun run deploy        # builds + deploys both API + Pages from your laptop
@@ -274,7 +254,7 @@ Manual local deploys do NOT run migrations — use `bun run db:migrate:remote` s
 
 ## Deploying Primer
 
-The complete deployment guide — Cloudflare service inventory, the full `wrangler.api.toml` configuration surface, auth model (Cloudflare Access JWT verification, email allowlist, bring-your-own auth-proxy mode), security practices, cost estimates with April 2026 pricing, and the one-time production setup steps — lives in [`dev-docs/deploying.md`](dev-docs/deploying.md). The user-facing version is at [`src/frontend/help/ops/deploying-primer.md`](src/frontend/help/ops/deploying-primer.md) (also rendered at `/help/ops/deploying-primer` in the running app).
+The complete deployment guide — Cloudflare service inventory, the full `wrangler.api.toml` configuration surface, auth model (Cloudflare Access JWT verification, email allowlist, bring-your-own auth-proxy mode), security practices, a single-user cost model, and the one-time production setup steps — lives in [`dev-docs/deploying.md`](dev-docs/deploying.md). The user-facing version is at [`src/frontend/help/ops/deploying-primer.md`](src/frontend/help/ops/deploying-primer.md) (also rendered at `/help/ops/deploying-primer` in the running app).
 
 ## Troubleshooting
 

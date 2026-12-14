@@ -1,4 +1,5 @@
 import { DEFAULT_MODELS, lookupCatalogById } from "../config/models.js";
+import { addUsage } from "../config/pricing.js";
 import {
   addConceptAlias,
   createConcept,
@@ -39,6 +40,7 @@ interface ExtractedConcept {
 }
 
 interface ExtractionResult {
+  failedBatches?: number;
   newConceptIds: string[];
   existingConceptIds: string[];
   usage: NormalizedUsage;
@@ -304,6 +306,7 @@ export async function extractConcepts(
   }));
   const totalBatches = bucketBatches.reduce((s, b) => s + b.batches.length, 0);
   let completedBatches = 0;
+  let failedBatches = 0;
   const allConcepts: ExtractedConcept[] = [];
   const totalUsage: NormalizedUsage = { inputTokens: 0, outputTokens: 0 };
 
@@ -328,8 +331,7 @@ export async function extractConcepts(
           maxTokens: 4096,
         });
 
-        totalUsage.inputTokens += usage.inputTokens;
-        totalUsage.outputTokens += usage.outputTokens;
+        addUsage(totalUsage, usage);
 
         allConcepts.push(...(result.concepts ?? []));
         completedBatches++;
@@ -341,6 +343,7 @@ export async function extractConcepts(
 
         return { batchIdx: idx, count: result.concepts?.length ?? 0 };
       } catch (err) {
+        failedBatches++;
         console.error(`[concept-extraction] Batch ${idx + 1}/${totalBatches} failed:`, err);
         completedBatches++;
         await onProgress?.({
@@ -400,5 +403,5 @@ export async function extractConcepts(
     }
   }
 
-  return { newConceptIds, existingConceptIds, usage: totalUsage };
+  return { newConceptIds, existingConceptIds, usage: totalUsage, failedBatches };
 }

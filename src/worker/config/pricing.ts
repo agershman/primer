@@ -34,5 +34,15 @@ export function estimateLlmCost(spec: ModelSpec, usage: NormalizedUsage): number
   const reasoningCost = ((usage.reasoningTokens ?? 0) * (p.reasoningPer1M ?? p.outputPer1M)) / 1_000_000;
   const cacheReadCost = ((usage.cacheReadTokens ?? 0) * (p.cacheReadPer1M ?? 0)) / 1_000_000;
   const cacheWriteCost = ((usage.cacheWriteTokens ?? 0) * (p.cacheWritePer1M ?? 0)) / 1_000_000;
-  return inputCost + outputCost + reasoningCost + cacheReadCost + cacheWriteCost;
+  const searchCost = spec.provider === "anthropic" ? (usage.webSearchRequests ?? 0) * 0.01 : 0;
+  return inputCost + outputCost + reasoningCost + cacheReadCost + cacheWriteCost + searchCost;
+}
+
+// Preserve every billable bucket across extraction batches and chat tool rounds.
+export function addUsage(total: NormalizedUsage, next: NormalizedUsage) {
+  total.inputTokens += next.inputTokens;
+  total.outputTokens += next.outputTokens;
+  for (const key of ["reasoningTokens", "cacheReadTokens", "cacheWriteTokens", "webSearchRequests"] as const) {
+    if (next[key]) total[key] = (total[key] ?? 0) + next[key];
+  }
 }

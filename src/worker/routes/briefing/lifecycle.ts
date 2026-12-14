@@ -104,51 +104,35 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
     return c.json({ status: "generating", pollUrl: "/api/briefing/status" }, 202);
   }
 
-  // Refresh policy: PRESERVE the existing briefing and its teaching
-  // pieces. The earlier behavior was to delete the row + cascade-delete
-  // every piece, then regenerate from scratch — fine when generation
-  // was stable, but harmful once the focus statement actually steers
-  // selection. A user who edits their focus and refreshes shouldn't
-  // lose the pieces shaped by their prior focus; those are still
-  // valid teaching, just shaped by an earlier direction. The generator
-  // detects an in-place existing briefing and runs in additive mode,
-  // appending up to BRIEFING_RULES.MAX_REFRESH_ADDITIONS new pieces
-  // that don't duplicate existing concepts.
-  //
-  // Two cases still need cleanup before reuse:
-  //   - Zombie: a stuck "generating" row whose generator is dead. We
-  //     reset its status to "generated" (no pieces are at risk; the
-  //     real ones survive) so the additive path picks up safely.
-  //   - Failed: a previous attempt errored before writing any pieces.
-  //     Same story — clear status to allow retry without rebuild.
-  //
-  // The `POST /briefing/reset` endpoint remains the explicit
-  // "wipe-and-start-over" escape hatch for users who genuinely want
-  // to throw away their existing briefing.
+  // Compare and set even after the initial lookup. Two simultaneous
+  // refreshes can both read the same completed row. Only the winner
+  // should call providers, append pieces and own a notification.
   const { genId } = await import("../../db/queries.js");
-  let briefingId: string;
-  if (existing) {
-    briefingId = existing.id;
-    // Reset metadata + status so the streamer doesn't read a stale
-    // "step: failed" payload from the prior run. Pieces stay intact;
-    // the generator detects additive mode by querying for them.
-    await db
-      .prepare(
-        `UPDATE briefings SET status = 'generating', cancel_requested = 0,
-                              metadata = ?, updated_at = datetime('now')
-         WHERE id = ?`,
-      )
-      .bind(JSON.stringify({ step: "starting", stepLabel: "Refreshing briefing..." }), briefingId)
-      .run();
-  } else {
-    briefingId = genId("briefing");
-    await db
-      .prepare(
-        `INSERT INTO briefings (id, user_id, briefing_date, generated_at, status, metadata, created_at, updated_at)
-         VALUES (?, ?, ?, datetime('now'), 'generating', ?, datetime('now'), datetime('now'))`,
-      )
-      .bind(briefingId, user.userId, today, JSON.stringify({ step: "starting", stepLabel: "Starting generation..." }))
-      .run();
+  const briefingId = existing?.id ?? genId("briefing");
+  const start = JSON.stringify({
+    step: "starting",
+    stepLabel: existing ? "Refreshing briefing..." : "Starting generation...",
+  });
+  const claim = existing
+    ? await db
+        .prepare(
+          `UPDATE briefings SET status = 'generating', cancel_requested = 0,
+          metadata = ?, updated_at = datetime('now'), last_heartbeat = datetime('now'),
+          generated_at = datetime('now')
+         WHERE id = ? AND status = ? AND updated_at = ? AND last_heartbeat IS ? AND metadata IS ?`,
+        )
+        .bind(start, briefingId, existing.status, existing.updated_at, existing.last_heartbeat, existing.metadata)
+        .run()
+    : await db
+        .prepare(
+          `INSERT INTO briefings (id, user_id, briefing_date, generated_at, status, metadata, created_at, updated_at)
+         VALUES (?, ?, ?, datetime('now'), 'generating', ?, datetime('now'), datetime('now'))
+         ON CONFLICT(user_id, briefing_date) DO NOTHING`,
+        )
+        .bind(briefingId, user.userId, today, start)
+        .run();
+  if (!claim.meta.changes) {
+    return c.json({ status: "generating", pollUrl: "/api/briefing/status" }, 202);
   }
 
   // Stale briefing_generation notifications from a previous run get
@@ -223,18 +207,8 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
   // frontend's `apiPost` (which calls `res.json()`) tolerates leading
   // whitespace, so no client change needed.
   //
-  // We ALSO pin the generation promise to `c.executionCtx.waitUntil`
-  // so the work survives the user navigating away mid-generation.
-  // Without this, the response stream closes when the client
-  // disconnects and the worker exits before generation finishes —
-  // leaving the briefing row stuck at `status='generating'` and the
-  // bell at "in progress" until the maintenance sweep reaps it.
-  // With waitUntil, generation continues server-side, the
-  // notification transitions to `ready` (or `failed`) on completion,
-  // and the bell flips green. The client's response stream is just
-  // for the foreground UX while the page is open; the source of
-  // truth for "is it done" is the notification + the briefing row's
-  // own status.
+  // waitUntil gives a disconnected request up to 30 more seconds.
+  // Longer runs still depend on the open stream. See ADR 0005.
   const { generateDailyBriefing } = await import("../../services/briefing-generator.js");
   const generationPromise = generateDailyBriefing(db, user.userId, env, briefingId, userSettings);
 
@@ -244,27 +218,21 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
   // hold) await the same source promise — promises support multiple
   // consumers, so this isn't a fork.
   //
-  // Cancellation: if the user clicks Cancel mid-flight, the
-  // generator's own checkpoint logic marks the briefing row as
-  // status='failed' with reason='cancelled'. That throws here, hits
-  // the failure arm, and the notification body reflects the cancel
-  // verbiage so "Generation cancelled" reads correctly in the bell
-  // (instead of "Generation failed: cancelled" which sounds like an
-  // error).
+  // The generator can resolve with a failed result. The stream and
+  // notification must both use the same outcome, even after a retry.
   const generationWithNotification = generationPromise.then(
-    async () => {
+    async (result) => {
       if (!notificationId) return;
       try {
-        // Read the briefing's final status to decide the
-        // notification's success message — `partial` happens when
-        // some pieces failed but enough landed to be useful, and we
-        // want the bell to reflect that nuance.
-        const finalRow = await db
-          .prepare("SELECT status FROM briefings WHERE id = ? AND user_id = ?")
-          .bind(briefingId, user.userId)
-          .first<{ status: string }>();
-        const status = finalRow?.status ?? "generated";
-        if (status === "generated") {
+        const { status, reason } = result;
+        if (status === "generated" && result.addedPieces === 0) {
+          await transitionNotification(db, user.userId, notificationId, {
+            status: "ready",
+            title: "No new lessons today",
+            body: "No new topics matched your sources and focus.",
+            actionUrl: "/",
+          });
+        } else if (status === "generated") {
           await transitionNotification(db, user.userId, notificationId, {
             status: "ready",
             title: "Today's briefing is ready",
@@ -279,13 +247,17 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
             actionUrl: "/",
           });
         } else {
-          // status === 'failed' — generator marked the row but
-          // didn't throw. Treat the notification accordingly so the
-          // bell reflects reality.
+          const cancelled = reason === "cancelled";
           await transitionNotification(db, user.userId, notificationId, {
             status: "failed",
-            title: "Briefing generation failed",
-            body: "Click to retry.",
+            title: cancelled ? "Briefing generation cancelled" : "Briefing generation failed",
+            body: cancelled
+              ? "You stopped this run."
+              : reason === "monthly_budget_exceeded" || reason === "missing_provider"
+                ? result.errors[0]
+                : reason === "source_error"
+                  ? "Check your sources and AI settings."
+                  : "No lessons could be written. Check your AI settings.",
             actionUrl: "/",
           });
         }
@@ -301,7 +273,7 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
         await transitionNotification(db, user.userId, notificationId, {
           status: "failed",
           title: cancelled ? "Briefing generation cancelled" : "Briefing generation failed",
-          body: msg.slice(0, 200),
+          body: cancelled ? "You stopped this run." : "Check your sources and AI settings.",
           actionUrl: "/",
         });
       } catch (transitionErr) {
@@ -310,11 +282,7 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
     },
   );
 
-  // Pin generation to the worker via waitUntil so a client
-  // disconnect (the user navigating away — the whole point of this
-  // flow) doesn't kill the work mid-flight. The notification row
-  // becomes the source of truth for "is generation done"; the bell
-  // catches up at its 4s in-progress poll cadence.
+  // Allow a short grace period after a disconnect.
   c.executionCtx.waitUntil(generationWithNotification);
 
   const stream = new ReadableStream<Uint8Array>({
@@ -337,8 +305,8 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
       const heartbeat = setInterval(() => safeEnqueue(" "), 25_000);
 
       try {
-        await generationPromise;
-        safeEnqueue(JSON.stringify({ status: "generated", briefingId }));
+        const { status, reason, addedPieces } = await generationPromise;
+        safeEnqueue(JSON.stringify({ status, briefingId, reason, addedPieces }));
       } catch (err) {
         console.error("[generate] Generation failed:", err);
         try {
@@ -348,7 +316,7 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
               JSON.stringify({
                 step: "failed",
                 stepLabel: "Generation failed",
-                error: String(err),
+                reason: "generation_error",
               }),
               briefingId,
             )
@@ -356,7 +324,7 @@ briefingLifecycleRoutes.post("/briefing/generate", async (c) => {
         } catch (dbErr) {
           console.error("[generate] Failed to mark briefing failed:", dbErr);
         }
-        safeEnqueue(JSON.stringify({ status: "failed", error: String(err) }));
+        safeEnqueue(JSON.stringify({ status: "failed", reason: "generation_error", briefingId }));
       } finally {
         clearInterval(heartbeat);
         closed = true;

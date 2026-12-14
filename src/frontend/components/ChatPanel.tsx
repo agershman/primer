@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, ChatThread, UseChatResult } from "../hooks/useChat";
 import { AdminOnly } from "../hooks/useCurrentUser";
+import { useDemoMode } from "../hooks/useDemoMode";
 import type { AvailableModel } from "../hooks/useSettings";
 import { onPrimerEvent } from "../lib/events";
 import { apiGet } from "../utils/api";
@@ -16,6 +17,7 @@ interface ChatPanelProps {
 }
 
 interface ModelsResponse {
+  effective?: { chat?: string };
   models: AvailableModel[];
   defaults: Record<string, string>;
 }
@@ -448,6 +450,7 @@ function CompactedNotice({ thread }: { thread: ChatThread }) {
 // ── Main panel ──
 
 export function ChatPanel({ chat, onClose }: ChatPanelProps) {
+  const { isDemoMode } = useDemoMode();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -471,7 +474,7 @@ export function ChatPanel({ chat, onClose }: ChatPanelProps) {
     apiGet<ModelsResponse>("/api/models")
       .then((data) => {
         setModels(data.models);
-        setChatModelDefault(data.defaults.chat ?? "");
+        setChatModelDefault(data.effective?.chat ?? data.defaults.chat ?? "");
       })
       .catch(() => {});
   }, []);
@@ -513,7 +516,7 @@ export function ChatPanel({ chat, onClose }: ChatPanelProps) {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
-    await chat.sendMessage(content);
+    await chat.sendMessage(content, undefined, selectedModel || undefined);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -541,6 +544,20 @@ export function ChatPanel({ chat, onClose }: ChatPanelProps) {
   };
 
   const isCompacted = chat.currentThread?.compactedAt != null;
+
+  // Streaming bypasses the JSON demo fixtures. Never send demo prompts to a live provider.
+  if (isDemoMode) {
+    return (
+      <aside className="fixed inset-y-0 right-0 z-40 w-full border-l border-border bg-bg p-6 md:w-[480px]">
+        <button type="button" onClick={onClose} className="text-sm text-accent">
+          Close chat
+        </button>
+        <p className="mt-4 text-sm text-text-secondary">
+          Chat is unavailable in the demo. Exit demo mode to ask about your own lessons.
+        </p>
+      </aside>
+    );
+  }
 
   return (
     <>
@@ -778,41 +795,43 @@ export function ChatPanel({ chat, onClose }: ChatPanelProps) {
               </p>
             )}
             <div className="flex items-center justify-between px-2 pb-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setModelPickerOpen(!modelPickerOpen);
-                  setPickerOpen(false);
-                }}
-                className="flex items-center gap-1 rounded-md px-1.5 py-1 text-text-faint hover:text-text-secondary hover:bg-surface-hover transition-colors text-[10px] font-mono"
-              >
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              <AdminOnly>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModelPickerOpen(!modelPickerOpen);
+                    setPickerOpen(false);
+                  }}
+                  className="flex items-center gap-1 rounded-md px-1.5 py-1 text-text-faint hover:text-text-secondary hover:bg-surface-hover transition-colors text-[10px] font-mono"
                 >
-                  <path d="M8 2v3M4.5 5l2 2M11.5 5l-2 2" />
-                  <circle cx="8" cy="8" r="2" />
-                  <path d="M8 14v-3M4.5 11l2-2M11.5 11l-2-2" />
-                </svg>
-                {activeModelLabel}
-                <svg
-                  width="8"
-                  height="8"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M8 2v3M4.5 5l2 2M11.5 5l-2 2" />
+                    <circle cx="8" cy="8" r="2" />
+                    <path d="M8 14v-3M4.5 11l2-2M11.5 11l-2-2" />
+                  </svg>
+                  {activeModelLabel}
+                  <svg
+                    width="8"
+                    height="8"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </AdminOnly>
               <div className="flex items-center gap-1">
                 <DictationButton
                   onTranscript={(text) => setInput((prev) => (prev ? `${prev} ${text}` : text))}

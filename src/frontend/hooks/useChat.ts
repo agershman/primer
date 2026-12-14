@@ -43,7 +43,7 @@ export interface UseChatResult {
   loadThreads: () => Promise<void>;
   createThread: (pageContext?: string) => Promise<ChatThread>;
   switchThread: (id: string) => Promise<void>;
-  sendMessage: (content: string, pageContext?: string) => Promise<void>;
+  sendMessage: (content: string, pageContext?: string, model?: string) => Promise<void>;
   deleteThread: (id: string) => Promise<void>;
   newThread: () => Promise<void>;
 }
@@ -119,7 +119,7 @@ export function useChat(): UseChatResult {
   );
 
   const sendMessage = useCallback(
-    async (content: string, pageContext?: string) => {
+    async (content: string, pageContext?: string, model?: string) => {
       let thread = currentThread;
       if (!thread) {
         thread = await createThread(pageContext);
@@ -149,7 +149,7 @@ export function useChat(): UseChatResult {
         const res = await fetch(`/api/chat/threads/${thread.id}/messages/stream`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content, pageContext: pageContext ?? location.pathname }),
+          body: JSON.stringify({ content, model, pageContext: pageContext ?? location.pathname }),
         });
 
         if (!res.ok) {

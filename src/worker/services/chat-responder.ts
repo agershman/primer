@@ -1,4 +1,5 @@
 import { DEFAULT_MODELS, lookupCatalogById, resolveModel } from "../config/models.js";
+import { addUsage } from "../config/pricing.js";
 import { genId, recordTokenUsage } from "../db/queries.js";
 import { llmClient } from "../integrations/llm/dispatcher.js";
 import type {
@@ -192,7 +193,12 @@ export function placeholderChatTitle(userMessage: string): string {
   return cut.length < trimmed.length ? `${cut.trim()}…` : cut.trim();
 }
 
-export async function gatherChatContext(db: D1Database, userId: string, threadId: string): Promise<ChatContext> {
+export async function gatherChatContext(
+  db: D1Database,
+  userId: string,
+  threadId: string,
+  currentMessageId?: string,
+): Promise<ChatContext> {
   const [conceptsResult, piecesResult, quizzesResult, activeQuizzesResult, messagesResult] = await Promise.all([
     db
       .prepare(
@@ -254,10 +260,11 @@ export async function gatherChatContext(db: D1Database, userId: string, threadId
       .prepare(
         `SELECT role, content
          FROM chat_messages
-         WHERE thread_id = ? AND user_id = ?
-         ORDER BY created_at ASC`,
+         WHERE thread_id = ? AND user_id = ? AND id != ?
+         ORDER BY created_at ASC, rowid ASC`,
       )
-      .bind(threadId, userId)
+      // Both handlers persist first. Append the current prompt exactly once, after compaction.
+      .bind(threadId, userId, currentMessageId ?? "")
       .all<{ role: "user" | "assistant"; content: string }>(),
   ]);
 
@@ -480,6 +487,7 @@ export async function respondToChat(
   modelOverride?: string,
   persona: ChatPersona = {},
   isFirstExchange = false,
+  userMsgId?: string,
 ): Promise<{
   content: string;
   usage: NormalizedUsage;
@@ -495,7 +503,7 @@ export async function respondToChat(
 }> {
   const spec = resolveChatSpec(env, modelOverride);
   const client = llmClient(env);
-  const context = await gatherChatContext(db, userId, threadId);
+  const context = await gatherChatContext(db, userId, threadId, userMsgId);
 
   const totalUsage: NormalizedUsage = { inputTokens: 0, outputTokens: 0 };
 
@@ -503,8 +511,7 @@ export async function respondToChat(
 
   if (context.conversationHistory.length > COMPACTION_THRESHOLD) {
     const { summary, usage: compactUsage } = await compactConversation(client, spec, context.conversationHistory);
-    totalUsage.inputTokens += compactUsage.inputTokens;
-    totalUsage.outputTokens += compactUsage.outputTokens;
+    addUsage(totalUsage, compactUsage);
 
     const recentMessages = context.conversationHistory.slice(-COMPACTION_KEEP_RECENT);
     conversationMessages = [
@@ -542,8 +549,7 @@ export async function respondToChat(
     messages: conversationMessages,
   });
 
-  totalUsage.inputTokens += response.usage.inputTokens;
-  totalUsage.outputTokens += response.usage.outputTokens;
+  addUsage(totalUsage, response.usage);
 
   const MAX_TOOL_ROUNDS = 5;
   let toolRound = 0;
@@ -581,8 +587,7 @@ export async function respondToChat(
       messages: conversationMessages,
     });
 
-    totalUsage.inputTokens += response.usage.inputTokens;
-    totalUsage.outputTokens += response.usage.outputTokens;
+    addUsage(totalUsage, response.usage);
   }
 
   const textBlocks = response.content.filter((b): b is Extract<ContentBlock, { type: "text" }> => b.type === "text");
@@ -648,15 +653,14 @@ export function createChatStream(
       try {
         const spec = resolveChatSpec(env, modelOverride);
         const client = llmClient(env);
-        const context = await gatherChatContext(db, userId, threadId);
+        const context = await gatherChatContext(db, userId, threadId, userMsgId);
 
         const totalUsage: NormalizedUsage = { inputTokens: 0, outputTokens: 0 };
         let conversationMessages: LlmChatMessage[] = [];
 
         if (context.conversationHistory.length > COMPACTION_THRESHOLD) {
           const { summary, usage: compactUsage } = await compactConversation(client, spec, context.conversationHistory);
-          totalUsage.inputTokens += compactUsage.inputTokens;
-          totalUsage.outputTokens += compactUsage.outputTokens;
+          addUsage(totalUsage, compactUsage);
 
           const recentMessages = context.conversationHistory.slice(-COMPACTION_KEEP_RECENT);
           conversationMessages = [
@@ -704,7 +708,8 @@ export function createChatStream(
             messages: conversationMessages,
           })) {
             if (event.type === "message_start" && event.usage) {
-              totalUsage.inputTokens += event.usage.inputTokens;
+              // Anthropic sends input at start and cumulative output at the end.
+              addUsage(totalUsage, { ...event.usage, outputTokens: 0 });
             }
             if (event.type === "text_delta" && event.text) {
               fullText += event.text;
@@ -738,7 +743,11 @@ export function createChatStream(
             }
             if (event.type === "message_delta") {
               if (event.usage) {
-                totalUsage.outputTokens += event.usage.outputTokens;
+                // OpenAI sends all usage in the final chunk.
+                addUsage(
+                  totalUsage,
+                  spec.provider === "openai" ? event.usage : { inputTokens: 0, outputTokens: event.usage.outputTokens },
+                );
               }
               if (event.stopReason === "tool_use" && pendingToolUses.length > 0) {
                 needsToolLoop = true;

@@ -60,7 +60,7 @@ describe("resolveModel", () => {
       models: { teachingPiece: "claude-opus-4-20250514" },
     };
     const spec = resolveModel(settings, "teachingPiece");
-    expect(spec.model).toBe("claude-opus-4-20250514");
+    expect(spec.model).toBe("claude-opus-4-6");
     expect(spec.provider).toBe("anthropic");
   });
 
@@ -88,7 +88,7 @@ describe("resolveModel", () => {
         chat: "claude-haiku-4-5-20251001",
       },
     };
-    expect(resolveModel(settings, "teachingPiece").model).toBe("claude-opus-4-20250514");
+    expect(resolveModel(settings, "teachingPiece").model).toBe("claude-opus-4-6");
     expect(resolveModel(settings, "chat").model).toBe("claude-haiku-4-5-20251001");
     expect(resolveModel(settings, "quizAssessment").model).toBe(DEFAULT_MODELS.quizAssessment);
   });
@@ -101,7 +101,7 @@ describe("resolveModel", () => {
     };
     const spec = resolveModel(settings, "teachingPiece");
     expect(spec.provider).toBe("anthropic");
-    expect(spec.model).toBe("claude-opus-4-20250514");
+    expect(spec.model).toBe("claude-opus-4-6");
   });
 
   it("structured spec referring to a non-catalog model falls back to default", () => {

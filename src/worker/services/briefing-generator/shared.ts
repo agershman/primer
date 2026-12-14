@@ -35,7 +35,9 @@ import type { SourceProvider, WorkContextItem } from "../../sources/index.js";
 
 export interface BriefingResult {
   briefingId: string;
-  status: "generated" | "partial" | "failed";
+  status: "generated" | "partial" | "failed" | "skipped";
+  reason?: string;
+  addedPieces?: number;
   pieceCount: number;
   errors: string[];
 }
@@ -60,6 +62,7 @@ export async function withRetry<T>(label: string, fn: () => Promise<T>): Promise
     try {
       return await fn();
     } catch (err) {
+      if (err instanceof CancelledError) throw err;
       lastError = err as Error;
       console.error(`[briefing] ${label} attempt ${attempt + 1} failed:`, err);
       if (attempt < RETRY_CONFIG.MAX_ATTEMPTS - 1) {
@@ -79,6 +82,7 @@ export async function safeStep<T>(
     const data = await withRetry(label, fn);
     return { data, error: null };
   } catch (err) {
+    if (err instanceof CancelledError) throw err;
     console.error(`[briefing] ${label} failed permanently:`, err);
     return { data: fallback, error: label };
   }
@@ -89,7 +93,7 @@ export async function checkCancelled(db: D1Database, briefingId: string): Promis
     .prepare("SELECT cancel_requested FROM briefings WHERE id = ?")
     .bind(briefingId)
     .first<{ cancel_requested: number }>();
-  if (row && Number(row.cancel_requested) === 1) {
+  if (!row || Number(row.cancel_requested) === 1) {
     throw new CancelledError();
   }
 }

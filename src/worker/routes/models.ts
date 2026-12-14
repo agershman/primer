@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { DEFAULT_TTS_MODEL, TTS_MODELS } from "../config/constants.js";
-import { AVAILABLE_MODELS, DEFAULT_MODELS } from "../config/models.js";
+import { AVAILABLE_MODELS, defaultsFor, type ModelOperation, resolveModel } from "../config/models.js";
 import { isProviderConfigured as isLlmProviderConfigured } from "../integrations/llm/dispatcher.js";
 import type { Env, UserContext } from "../types.js";
 
@@ -32,7 +32,13 @@ modelsRoutes.get("/models", (c) => {
         outputPer1M: m.pricing.outputPer1M,
       },
     })),
-    defaults: DEFAULT_MODELS,
+    defaults: defaultsFor(c.env),
+    effective: Object.fromEntries(
+      Object.keys(defaultsFor(c.env)).map((key) => [
+        key,
+        resolveModel(c.get("user").settings.signalSurfaceMap, key as ModelOperation, c.env).model,
+      ]),
+    ),
   });
 });
 

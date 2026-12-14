@@ -274,7 +274,7 @@ pieceDeepDiveRoutes.get("/piece/:id/deep-dive", async (c) => {
 
       const llm = llmClient(c.env);
       const surfaceMap = user.settings?.signalSurfaceMap as Record<string, unknown> | null | undefined;
-      const spec = resolveModel(surfaceMap, "deepDive");
+      const spec = resolveModel(surfaceMap, "deepDive", c.env);
 
       const existingContent: import("../../types.js").ContentBlock[] = JSON.parse(fullPiece.content || "[]");
       // Parent piece's source bundle — surfaced to the writer for

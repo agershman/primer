@@ -2162,11 +2162,12 @@ describe("deep-dive stuck detection and inline generation", () => {
   });
 });
 
-describe("async baseline quiz with polling", () => {
-  it("quiz answer route returns pending:true immediately", async () => {
+describe("streamed lesson quiz and async baseline quiz", () => {
+  // A placeholder depth of zero used to show up as a real grade on slow responses.
+  it("streams the completed lesson grade and keeps the work alive on disconnect", async () => {
     const src = await readSrc("src/worker/routes/quiz.ts");
-    expect(src).toContain("pending: true");
-    expect(src).toContain("Assessing your answer");
+    expect(src).toContain("c.executionCtx.waitUntil(grade)");
+    expect(src).toContain("await out.write(JSON.stringify(await grade))");
   });
 
   it("quiz assessment polling endpoint exists", async () => {
@@ -2182,10 +2183,11 @@ describe("async baseline quiz with polling", () => {
     expect(src).toContain("Assessing your answers");
   });
 
-  it("useQuiz submitAnswer handles pending response with polling", async () => {
+  // Failed grading must leave the draft in place and never update the displayed score.
+  it("useQuiz accepts only a completed assessment", async () => {
     const src = await read("src/frontend/hooks/useQuiz.ts");
-    expect(src).toContain("pending");
-    expect(src).toContain("/assessment");
+    expect(src).toContain("if (result.error || !result.conceptUpdated)");
+    expect(src).toContain("setAssessment(result)");
   });
 });
 
@@ -2619,14 +2621,9 @@ describe("post-generate polling does not orphan setInterval", () => {
     );
   });
 
-  it("useGeneration.generate kicks pollStatus after the stream resolves", async () => {
-    // The poll loop is the source of truth for completion. After
-    // the stream returns, generate() drives one more pollStatus()
-    // so the hook's `lastOutcome` is ready before any caller-driven
-    // refetch fires.
+  it("useGeneration accepts the completed stream, and polls if a run is still in flight", async () => {
+    // Fast failures or empty briefings can finish between polls.
     const src = await read("src/frontend/hooks/useGeneration.ts");
-    expect(src).toMatch(
-      /await apiPost\(["']\/api\/briefing\/generate["'][\s\S]{0,800}await pollStatus\(\)/,
-    );
+    expect(src).toMatch(/await apiPost<RunResult>\("\/api\/briefing\/generate"\)[\s\S]{0,500}return finish\(result\)[\s\S]{0,200}await pollStatus\(\)/);
   });
 });

@@ -1,22 +1,7 @@
 #!/usr/bin/env bash
-# Bootstrap the d1_migrations tracking table on the REMOTE Primer D1 database.
-#
-# This is a ONE-TIME operation. It seeds the d1_migrations table that
-# `wrangler d1 migrations apply` uses to track which migrations have already
-# been run, so it doesn't try to re-apply migrations 0001-0010 (which would
-# fail because the schema is already in place).
-#
-# Run this once after switching to the wrangler d1 migrations apply workflow.
-# After it succeeds, future `bun run db:migrate:remote` (and CI) will Just Work
-# — wrangler will see all existing migrations as already applied and only run
-# new ones.
-#
-# Idempotent: re-running this script is safe. CREATE TABLE IF NOT EXISTS and
-# INSERT OR IGNORE both no-op when the data already exists.
-#
-# Local DBs don't need this — `bun run db:reset` wipes local state and
-# `db:migrate` from a fresh DB will apply everything cleanly through the new
-# migration runner, populating d1_migrations as it goes.
+# Legacy utility for the original, pre-consolidation migration chain.
+# Never seed tracking rows on a fresh database. Use db:migrate:remote.
+# A previously deployed database needs a schema and migration audit first.
 
 set -euo pipefail
 
@@ -42,6 +27,16 @@ APPLIED_MIGRATIONS=(
   "0014_user_ecosystem_sources.sql"
   "0015_notifications.sql"
 )
+
+# The modern migrations directory has a different history. Reject any
+# mismatch before issuing a remote command, even if the SQL is idempotent.
+for migration in "${APPLIED_MIGRATIONS[@]}"; do
+  if [[ ! -f "migrations/$migration" ]]; then
+    echo "Refusing legacy bootstrap. $migration is absent from this checkout." >&2
+    echo "Use db:migrate:remote on a fresh database. Audit existing schemas before upgrading." >&2
+    exit 1
+  fi
+done
 
 # Build the SQL: create the tracking table if it doesn't exist, then insert
 # one row per migration above. INSERT OR IGNORE handles re-runs cleanly.

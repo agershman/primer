@@ -1,9 +1,9 @@
 import type { BriefingData, BriefingListItem, QuizData, RedundantDraftEntry, TeachingPieceData } from "../types";
 
-function dateStr(daysAgo: number): string {
+export function dateStr(daysAgo: number): string {
   const d = new Date();
   d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().slice(0, 10);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 }
 
 function isoAgo(daysAgo: number, h = 7, m = 0): string {

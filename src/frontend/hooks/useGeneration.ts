@@ -45,6 +45,7 @@ export interface UseGenerationResult {
    * so the same outcome doesn't fire twice.
    */
   lastOutcome: GenerationOutcome | null;
+  lastFailure: string | null;
   clearOutcome: () => void;
   /**
    * Bumps each time a run completes (success or failure). Consumers
@@ -53,13 +54,13 @@ export interface UseGenerationResult {
   completionTick: number;
 }
 
-interface TodayBriefingResponse {
-  briefing: { noContentReason: string | null; status: string } | null;
-  pieces: unknown[];
+interface RunResult {
+  status: string;
+  reason?: string | null;
+  addedPieces?: number | null;
 }
 
-interface StatusResponse {
-  status: string;
+interface StatusResponse extends RunResult {
   step: string | null;
   stepLabel: string | null;
   details: string[];
@@ -88,47 +89,46 @@ export function useGeneration(): UseGenerationResult {
   const [status, setStatus] = useState<GenerationStatus>(INITIAL_STATUS);
   const [lastOutcome, setLastOutcome] = useState<GenerationOutcome | null>(null);
   const [completionTick, setCompletionTick] = useState(0);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // Piece count for today *before* the run kicked off. Comparing
-  // against the post-run count is how we distinguish "run produced
-  // new pieces" from "run produced nothing new" — additive generation
-  // preserves prior pieces, so a non-zero post-run count alone tells
-  // us nothing.
-  const beforeCountRef = useRef<number | null>(null);
-  // Track whether we've observed a "generating" status during this
-  // run. The first poll can race with the POST handler's DB write
-  // and see status="idle"; without this guard, we'd prematurely
-  // flip `generating` off and miss the actual generation entirely.
-  const observedGeneratingRef = useRef(false);
+  // The POST and a poll can finish in either order. Scope both to one
+  // attempt so late responses cannot complete a second run or reset it.
+  const active = useRef<{ observed: boolean; disconnected: boolean; misses: number } | null>(null);
+  const [lastFailure, setLastFailure] = useState<string | null>(null);
 
-  const resolveOutcome = useCallback(async () => {
-    try {
-      const data = await apiGet<TodayBriefingResponse>("/api/briefing/today");
-      const before = beforeCountRef.current ?? 0;
-      const after = data.pieces.length;
-      if (data.briefing && data.briefing.status === "failed") {
-        setLastOutcome({ kind: "failed", reason: data.briefing.noContentReason ?? "unknown" });
-      } else if (after > before) {
-        setLastOutcome({ kind: "added", addedPieces: after - before });
-      } else {
-        setLastOutcome({
-          kind: "no_new_content",
-          reason: data.briefing?.noContentReason ?? "no_candidates",
-        });
-      }
-    } catch {
-      // The outcome is best-effort UX; if the fetch fails the bell
-      // notification still tells the truth.
-    } finally {
-      beforeCountRef.current = null;
-      observedGeneratingRef.current = false;
+  const finish = useCallback((result: RunResult) => {
+    if (!active.current) return;
+    active.current = null;
+    setGenerating(false);
+    setCancelling(false);
+    setStatus(INITIAL_STATUS);
+    const reason = result.reason ?? "unknown";
+    if (result.status === "failed") {
+      if (reason !== "cancelled") setLastFailure(reason);
+      setLastOutcome({ kind: "failed", reason });
+    } else if (result.addedPieces) {
+      setLastOutcome({ kind: "added", addedPieces: result.addedPieces });
+    } else {
+      setLastOutcome({ kind: "no_new_content", reason: result.reason ?? "no_candidates" });
     }
+    setCompletionTick((t) => t + 1);
   }, []);
 
   const pollStatus = useCallback(async () => {
+    const attempt = active.current;
+    if (!attempt) return;
     try {
       const s = await apiGet<StatusResponse>("/api/briefing/status");
-
+      if (attempt !== active.current) return;
+      if (s.status !== "generating") {
+        // An idle response may predate the POST. Once the stream has
+        // broken, check the server again before reporting a lost request.
+        if (attempt.observed) finish(s);
+        else if (attempt.disconnected && ++attempt.misses >= 2) {
+          finish({ status: "failed", reason: "connection_lost" });
+        }
+        return;
+      }
+      attempt.observed = true;
+      attempt.misses = 0;
       setStatus({
         step: s.step,
         stepLabel: s.stepLabel,
@@ -141,91 +141,60 @@ export function useGeneration(): UseGenerationResult {
         cancelRequested: s.cancelRequested ?? false,
         stuck: s.stuck ?? false,
       });
-
-      if (s.status === "generating") {
-        observedGeneratingRef.current = true;
-        return;
-      }
-
-      // Only treat a non-generating status as completion if we've
-      // actually seen the run be "generating" at least once. Otherwise
-      // it's most likely a pre-kickoff stale read and we let the next
-      // tick catch up.
-      if (!observedGeneratingRef.current) return;
-
-      setGenerating(false);
-      setCancelling(false);
-      setStatus(INITIAL_STATUS);
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-      await resolveOutcome();
-      setCompletionTick((t) => t + 1);
     } catch {
-      // Status poll is non-critical; keep trying.
+      if (attempt === active.current && attempt.disconnected && ++attempt.misses >= 3) {
+        finish({ status: "failed", reason: "connection_lost" });
+      }
     }
-  }, [resolveOutcome]);
+  }, [finish]);
 
   useEffect(() => {
-    if (generating && !pollRef.current) {
-      pollRef.current = setInterval(pollStatus, 2000);
-      // Kick a poll immediately so the progress panel reflects state
-      // without a 2s blank gap after the user clicks Generate.
-      pollStatus();
-    }
-    return () => {
-      if (!generating && pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-    };
+    if (!generating) return;
+    const timer = setInterval(pollStatus, 2000);
+    void pollStatus();
+    return () => clearInterval(timer);
   }, [generating, pollStatus]);
 
-  // On mount, detect a generation already in flight (e.g. kicked off
-  // in another tab) so the UI surfaces it rather than ignoring it.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const s = await apiGet<{ status: string }>("/api/briefing/status");
-        if (cancelled) return;
+    apiGet<RunResult>("/api/briefing/status")
+      .then((s) => {
+        if (cancelled || active.current) return;
         if (s.status === "generating") {
-          observedGeneratingRef.current = true;
+          active.current = { observed: true, disconnected: false, misses: 0 };
           setGenerating(true);
+        } else if (s.status === "failed" && s.reason !== "cancelled") {
+          setLastFailure(s.reason ?? "unknown");
         }
-      } catch {
-        // Non-critical.
-      }
-    })();
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
+      active.current = null;
     };
   }, []);
 
   const generate = useCallback(async () => {
-    // Capture today's piece count *before* the run so completion can
-    // tell new pieces apart from preserved pieces.
-    try {
-      const before = await apiGet<TodayBriefingResponse>("/api/briefing/today");
-      beforeCountRef.current = before.pieces.length;
-    } catch {
-      beforeCountRef.current = 0;
-    }
+    if (active.current) return;
+    const attempt = { observed: false, disconnected: false, misses: 0 };
+    active.current = attempt;
+    setLastFailure(null);
     setGenerating(true);
     try {
-      // The streaming response resolves when generation finishes (the
-      // worker holds it open with heartbeats). We await it as the
-      // primary completion signal; the poll loop is the fallback for
-      // torn-down streams (mobile backgrounding, network blips).
-      await apiPost("/api/briefing/generate");
-      // Force an immediate status poll so completion lands in the
-      // hook state before any caller-driven refetch.
+      const result = await apiPost<RunResult>("/api/briefing/generate");
+      if (attempt !== active.current) return;
+      // A complete stream is authoritative even if no poll ever saw
+      // "generating". A 202 means another request already owns this run.
+      if (result.status !== "generating") return finish(result);
+      attempt.observed = true;
+      attempt.disconnected = true;
       await pollStatus();
     } catch {
-      // Stream torn down — poll loop will still detect completion.
+      if (attempt !== active.current) return;
+      attempt.disconnected = true;
+      await pollStatus();
     }
-  }, [pollStatus]);
+  }, [finish, pollStatus]);
 
   const cancel = useCallback(async () => {
     setCancelling(true);
@@ -245,14 +214,8 @@ export function useGeneration(): UseGenerationResult {
       setGenerating(false);
       setCancelling(false);
       setStatus(INITIAL_STATUS);
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-      // A forced reset wipes today's row — treat it like a no-op
-      // completion so consumers don't show stale outcome toasts.
-      beforeCountRef.current = null;
-      observedGeneratingRef.current = false;
+      active.current = null;
+      setLastFailure(null);
       setLastOutcome(null);
     } catch {
       setCancelling(false);
@@ -269,6 +232,7 @@ export function useGeneration(): UseGenerationResult {
     cancel,
     forceReset,
     lastOutcome,
+    lastFailure,
     clearOutcome,
     completionTick,
   };

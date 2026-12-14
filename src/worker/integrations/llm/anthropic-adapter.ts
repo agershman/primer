@@ -32,6 +32,7 @@ interface AnthropicWireUsage {
   output_tokens?: number;
   cache_creation_input_tokens?: number;
   cache_read_input_tokens?: number;
+  server_tool_use?: { web_search_requests?: number };
 }
 
 /**
@@ -43,7 +44,9 @@ interface AnthropicWireUsage {
  */
 interface AnthropicWebSearchResult {
   type: "web_search_tool_result";
-  content?: Array<{ type: "web_search_result"; url: string; title?: string; encrypted_content?: string }>;
+  content?:
+    | Array<{ type: "web_search_result"; url: string; title?: string; encrypted_content?: string }>
+    | { type: "web_search_tool_result_error"; error_code: string };
 }
 
 interface AnthropicMessageResponse {
@@ -100,7 +103,7 @@ function buildRequestBody(opts: CreateMessageOptions, stream: boolean): Record<s
 function extractWebSearchResults(blocks: AnthropicMessageResponse["content"]): WebSearchResult[] {
   const out: WebSearchResult[] = [];
   for (const b of blocks) {
-    if (b.type !== "web_search_tool_result" || !b.content) continue;
+    if (b.type !== "web_search_tool_result" || !Array.isArray(b.content)) continue;
     for (const r of b.content) {
       if (r.type === "web_search_result" && r.url) {
         out.push({ url: r.url, title: r.title ?? r.url, snippet: undefined });
@@ -116,6 +119,7 @@ function normalizeUsage(usage: AnthropicWireUsage): NormalizedUsage {
     outputTokens: usage.output_tokens ?? 0,
     cacheReadTokens: usage.cache_read_input_tokens,
     cacheWriteTokens: usage.cache_creation_input_tokens,
+    webSearchRequests: usage.server_tool_use?.web_search_requests,
   };
 }
 
@@ -306,10 +310,19 @@ export class AnthropicAdapter implements LLMClient {
       ...(serverTools ? { serverTools } : {}),
     });
 
-    const firstText = response.content.find((b): b is ContentBlock & { type: "text" } => b.type === "text");
-    const text = firstText?.text ?? "{}";
+    // A search can produce a planning sentence before the tool call
+    // and the requested JSON afterwards. Read the final answer first.
+    const blocks = response.content.filter((b) => b.type === "text").map((b) => b.text);
+    const text = blocks.at(-1) ?? "";
     try {
-      const result = parseClaudeJson<T>(text);
+      let result: T;
+      try {
+        result = parseClaudeJson<T>(text);
+      } catch (error) {
+        if (blocks.length < 2) throw error;
+        // The answer itself may span multiple citation blocks.
+        result = parseClaudeJson<T>(blocks.join(""));
+      }
       return {
         result,
         usage: response.usage,

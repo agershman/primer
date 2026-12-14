@@ -24,6 +24,8 @@ export type ModelOperation =
   | "deepDive"
   | "quizGeneration"
   | "quizAssessment"
+  | "continuationClassifier"
+  | "focusScoring"
   | "chat";
 
 export interface ModelsSettings {
@@ -41,6 +43,7 @@ export interface ModelsSettings {
    * AI Models panel.
    */
   continuationClassifier?: string;
+  focusScoring?: string;
   /**
    * Default TTS voice id — used as the catch-all when an operation
    * doesn't have its own override below. Belongs alongside the LLM
@@ -141,6 +144,7 @@ export interface AvailableModel {
 interface ModelsResponse {
   models: AvailableModel[];
   defaults: Record<ModelOperation, string>;
+  effective?: Record<ModelOperation, string>;
 }
 
 export interface SlackChannel {
@@ -289,6 +293,8 @@ export function useSettings(): UseSettingsResult {
   const [availableModels, setAvailableModels] = useState<AvailableModel[]>([]);
   const [modelDefaults, setModelDefaults] = useState<Record<ModelOperation, string>>({
     conceptExtraction: "",
+    continuationClassifier: "",
+    focusScoring: "",
     adjacentScoring: "",
     teachingPiece: "",
     deepDive: "",
@@ -478,7 +484,7 @@ export function useSettings(): UseSettingsResult {
     try {
       const data = await apiGet<ModelsResponse>("/api/models");
       setAvailableModels(data.models);
-      setModelDefaults(data.defaults);
+      setModelDefaults(data.effective ?? data.defaults);
     } catch {
       // Non-critical
     }

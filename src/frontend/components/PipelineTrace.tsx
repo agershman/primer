@@ -872,7 +872,9 @@ const MODEL_OPERATION_LABELS: Record<string, string> = {
 
 const MODEL_COLORS: Record<string, string> = {
   "claude-haiku-4-5-20251001": "#14b8a6",
+  "claude-sonnet-4-6": "#8b5cf6",
   "claude-sonnet-4-20250514": "#8b5cf6",
+  "claude-opus-4-6": "#ef4444",
   "claude-opus-4-20250514": "#ef4444",
   "gpt-5-mini": "#3b82f6",
   "gpt-5": "#f59e0b",

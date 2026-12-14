@@ -79,7 +79,7 @@ function parseInlineMarkup(text: string): ReactNode[] {
         node: (
           <code
             key={key++}
-            className="font-mono text-text-primary bg-bg-warm border border-border-subtle rounded px-1.5 py-px text-[0.88em] mx-[1px] whitespace-nowrap"
+            className="font-mono text-text-primary bg-bg-warm border border-border-subtle rounded px-1.5 py-px text-[0.88em] mx-[1px] whitespace-pre-wrap [overflow-wrap:anywhere]"
           >
             {codeMatch[1]}
           </code>

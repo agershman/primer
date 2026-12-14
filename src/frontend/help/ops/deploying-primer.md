@@ -13,7 +13,7 @@ Primer's production architecture is split across two Cloudflare deployables:
 - **`primer-api`** — the Hono Worker. Runs all `/api/*` routes, owns the D1 database, holds every secret. Configured by `wrangler.api.toml`.
 - **`primer-ui`** — Cloudflare Pages serving the static Vite build. Holds a service binding to `primer-api` so frontend `/api/*` requests reach the Worker without leaving the Cloudflare edge. Configured by `wrangler.toml`.
 
-Cron triggers (5 AM daily briefings, 3 AM Sunday maintenance) live on the `primer-api` Worker.
+Cron triggers (05:00 UTC daily briefings, 03:00 UTC Sunday maintenance) live on the `primer-api` Worker.
 
 ## One-time setup
 
@@ -43,47 +43,13 @@ For each credential — what it does, the step-by-step setup in the provider's d
 - [Linear](/help/credentials/linear) · [Slack](/help/credentials/slack) · [GitHub](/help/credentials/github) · [incident.io](/help/credentials/incident-io)
 - [Anthropic](/help/credentials/anthropic) · [OpenAI](/help/credentials/openai) · [ElevenLabs](/help/credentials/elevenlabs)
 
-### 2. Bootstrap the D1 migration tracking table
+### 2. Check migration history
 
-If the remote D1 already has the schema applied from earlier manual `wrangler d1 execute` runs, seed the tracking table once so the new runner sees existing migrations as already-applied:
+For a fresh database, verify the D1 target and run `bun run db:migrate:remote`. For existing data, back up the database and audit the schema against migration history before applying changes. The legacy bootstrap uses a different migration chain and refuses to run on the current checkout.
 
-```bash
-bun run db:bootstrap:remote
-```
+## Manual deployment
 
-This runs `scripts/bootstrap-remote-migrations.sh` and is idempotent — safe to re-run.
-
-### 3. GitHub Actions secrets
-
-In **repo Settings → Secrets and variables → Actions**:
-
-- **`CLOUDFLARE_API_TOKEN`** — scoped API token with these permissions:
-  - **Account**: `Workers Scripts:Edit`, `Workers KV Storage:Edit`, `D1:Edit`, `Cloudflare Pages:Edit`, `AI:Edit`
-  - **Zone**: none required (no zone-level config in Primer).
-- **`CLOUDFLARE_ACCOUNT_ID`** — your Cloudflare account ID (Workers & Pages → Overview).
-
-The token authenticates the deploy runner only. Worker runtime secrets (set above) never reach GitHub.
-
-## CI/CD
-
-Two workflows under `.github/workflows/`:
-
-| Workflow | Trigger | What it does |
-|----------|---------|--------------|
-| `checks.yml` | Every PR + manual dispatch | Lint, typecheck, vitest, vite build |
-| `deploy.yml` | Push to `main` + manual dispatch | Same checks → applies pending D1 migrations → deploys API worker → deploys Pages |
-
-Branch protection (configure in **repo Settings → Branches**):
-
-- Require pull request before merging
-- Require status check: `check` (the lint / typecheck / test / build job)
-- Require linear history (optional but keeps `main` clean)
-
-These can't be set via committed config — only via the GitHub repo UI or `gh api`.
-
-## Manual / emergency deploys
-
-The CI flow is the canonical path; manual deploys mirror it for ad-hoc cases (testing a config change before merging, emergency rollouts when CI is busy):
+GitHub Actions runs checks only. After setting up the D1 and Pages bindings, Access policy, and Worker secrets, use an authenticated Wrangler session on the intended account.
 
 ```bash
 bun run deploy        # builds + deploys both API + Pages
@@ -115,7 +81,7 @@ When adding a new migration, name it `NNNN_description.sql` (e.g. `0003_add_widg
 
 ## Monitoring + cost
 
-- **`/api/health`** returns integration status for every external API the deployment talks to.
+- **`/api/health`** probes D1 and checks for at least one configured AI provider. Optional credentials are reported separately. No external API key is tested.
 - **`/api/stats`** returns monthly LLM + TTS spend pulled from the unified `usage_events` ledger.
 - **Analytics page** (`/analytics`) shows per-step timing, recent-briefing waterfalls, and cost trends — broken out by provider and modality so you can see where the budget is going.
 - **Wrangler tail** for live logs:
@@ -124,7 +90,7 @@ When adding a new migration, name it `NNNN_description.sql` (e.g. `0003_add_widg
   bunx wrangler tail --config wrangler.api.toml
   ```
 
-The monthly budget cap (`BUDGET_CAP_MONTHLY` worker var, default `35` USD) is read from the same `usage_events` ledger; when the deployment crosses the cap, briefing generation pauses until the next month rolls over. Adjust by editing `[vars]` in `wrangler.api.toml` and redeploying.
+The worker variable `BUDGET_CAP_MONTHLY` seeds a new account with a default of $35. Change the saved limit in Settings. Zero pauses new briefings. Running tasks, chat, audio, and other actions may still incur charges. Compare the usage ledger with provider bills.
 
 ## Auth
 

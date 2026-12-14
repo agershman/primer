@@ -62,10 +62,16 @@ export function QuizAssessment({ assessment }: QuizAssessmentProps) {
                 <span className="font-mono text-xs text-positive mt-0.5 shrink-0 w-4 text-right">{i + 1}.</span>
                 <div>
                   <p className="font-ui text-sm text-text-secondary">{step.action}</p>
-                  {step.resource && (
+                  {step.resources?.length ? (
                     <div className="mt-1">
-                      <ResourceList resources={[step.resource]} />
+                      <ResourceList resources={step.resources.map((r) => ({ ...r, type: "web" as const }))} />
                     </div>
+                  ) : (
+                    step.resource && (
+                      <div className="mt-1">
+                        <ResourceList resources={[step.resource]} />
+                      </div>
+                    )
                   )}
                 </div>
               </li>

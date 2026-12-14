@@ -16,6 +16,7 @@ const MODEL_OPERATIONS: Array<{ key: string; label: string; desc: string }> = [
     label: "Adjacent scoring",
     desc: "Ranking external sources for relevance",
   },
+  { key: "focusScoring", label: "Focus scoring", desc: "Ranking topics against your learning goals" },
   { key: "quizGeneration", label: "Quiz generation", desc: "Writing calibration questions" },
   {
     key: "continuationClassifier",
@@ -64,7 +65,10 @@ export function ModelsPanel() {
       <Card>
         <div className="space-y-2.5">
           {MODEL_OPERATIONS.map((op) => {
-            const current = models[op.key] ?? modelDefaults[op.key as keyof typeof modelDefaults] ?? "";
+            const saved = models[op.key];
+            const current = availableModels.some((model) => model.id === saved)
+              ? saved
+              : (modelDefaults[op.key as keyof typeof modelDefaults] ?? "");
             return (
               <div key={op.key} className="flex items-center justify-between gap-3">
                 <div className="min-w-0">

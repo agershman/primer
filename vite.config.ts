@@ -20,16 +20,8 @@ export default defineConfig({
       "/api": {
         target: "http://localhost:8787",
         changeOrigin: true,
-        configure: (proxy) => {
-          proxy.on("proxyReq", (proxyReq) => {
-            if (!proxyReq.getHeader("X-Primer-Dev-User")) {
-              proxyReq.setHeader(
-                "X-Primer-Dev-User",
-                process.env.PRIMER_DEV_USER ?? "dev@localhost",
-              );
-            }
-          });
-        },
+        // Let Wrangler supply its local PRIMER_DEV_USER fallback. Injecting
+        // dev@localhost here overrode .dev.vars and failed the email allowlist.
       },
     },
   },

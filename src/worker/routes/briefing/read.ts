@@ -20,6 +20,66 @@ type AppEnv = { Bindings: Env; Variables: { user: UserContext } };
 
 export const briefingReadRoutes = new Hono<AppEnv>();
 
+// Both date views must expose the same reader-facing contract. The
+// database stores concept IDs on each piece, but the reader needs
+// current depth and confidence. Fetch each collection once per date.
+async function loadLessonDetails(db: D1Database, userId: string, briefingId: string) {
+  const pieces = await db
+    .prepare("SELECT * FROM teaching_pieces WHERE briefing_id = ? AND user_id = ? ORDER BY position DESC")
+    .bind(briefingId, userId)
+    .all();
+  if (!pieces.results.length) return { pieces: [], quiz: null };
+  const quiz = await db
+    .prepare(
+      `SELECT q.id, c.canonical_name AS concept, q.concept_id AS conceptId, COALESCE(cd.depth_score,0) AS conceptDepth,
+            cd.confidence AS confidence, q.question, q.context, q.quiz_type AS type
+     FROM calibration_quizzes q JOIN teaching_pieces p ON p.id = q.teaching_piece_id
+     JOIN concepts c ON c.id = q.concept_id AND c.user_id = q.user_id
+     LEFT JOIN concept_depth cd ON cd.concept_id = c.id
+     WHERE q.user_id = ? AND p.briefing_id = ? AND q.status = 'pending' AND q.quiz_type = 'inline'
+     ORDER BY q.created_at DESC LIMIT 1`,
+    )
+    .bind(userId, briefingId)
+    .first();
+
+  const idsByPiece = pieces.results.map((piece) => JSON.parse((piece.concepts as string) || "[]") as string[]);
+  const ids = [...new Set(idsByPiece.flat())];
+  const concepts = new Map<string, Record<string, unknown>>();
+  if (ids.length) {
+    const rows = await db
+      .prepare(
+        `SELECT c.id, c.canonical_name AS name, COALESCE(cd.depth_score,0) AS depth,
+              COALESCE(cd.confidence,0) AS confidence
+       FROM concepts c LEFT JOIN concept_depth cd ON cd.concept_id = c.id
+       WHERE c.user_id = ? AND c.id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(userId, JSON.stringify(ids))
+      .all();
+    for (const row of rows.results) concepts.set(row.id as string, row);
+  }
+  const resources = await db
+    .prepare(
+      `SELECT r.teaching_piece_id, r.label, r.url, r.resource_type AS type
+       FROM piece_resources r JOIN teaching_pieces p ON p.id = r.teaching_piece_id
+       WHERE p.briefing_id = ? AND r.user_id = ? AND r.is_deep_dive_only = 0 ORDER BY r.position`,
+    )
+    .bind(briefingId, userId)
+    .all();
+  return {
+    quiz,
+    pieces: pieces.results.map((piece, i) => ({
+      ...piece,
+      why_chosen: piece.selection_reasoning ?? null,
+      source_ref: piece.source_reference ?? null,
+      content: stripCiteTags(JSON.parse((piece.content as string) || "[]") as ContentBlock[]),
+      concepts: idsByPiece[i].map((id) => concepts.get(id)).filter(Boolean),
+      resources: resources.results.filter((r) => r.teaching_piece_id === piece.id),
+      model_used: (piece.model_used as string | null) ?? null,
+      source_context: JSON.parse((piece.source_context as string) || "[]"),
+    })),
+  };
+}
+
 briefingReadRoutes.get("/briefing/today", async (c) => {
   const user = c.get("user");
   const today = todayFor(user);
@@ -70,9 +130,7 @@ briefingReadRoutes.get("/briefing/today", async (c) => {
     return c.json({ briefing: null, pieces: [], quiz: null });
   }
 
-  const pieces = await c.env.DB.prepare(`SELECT * FROM teaching_pieces WHERE briefing_id = ? ORDER BY position DESC`)
-    .bind(briefing.id)
-    .all();
+  const { pieces, quiz } = await loadLessonDetails(c.env.DB, user.userId, briefing.id as string);
 
   // A finalized briefing with zero pieces is the original
   // "missing briefing" surface area: the row exists, the first
@@ -85,38 +143,7 @@ briefingReadRoutes.get("/briefing/today", async (c) => {
   const briefingMetadata = JSON.parse((briefing.metadata as string) || "{}");
   const isFinalized = briefing.status !== "generating";
   const noContentReason =
-    isFinalized && pieces.results.length === 0 ? ((briefingMetadata.reason as string | undefined) ?? "unknown") : null;
-
-  const quiz = await c.env.DB.prepare(
-    `SELECT * FROM calibration_quizzes
-     WHERE user_id = ? AND teaching_piece_id IN (
-       SELECT id FROM teaching_pieces WHERE briefing_id = ?
-     ) AND status = 'pending' LIMIT 1`,
-  )
-    .bind(user.userId, briefing.id)
-    .first();
-
-  const piecesWithResources = await Promise.all(
-    pieces.results.map(async (piece) => {
-      const resources = await c.env.DB.prepare(
-        "SELECT * FROM piece_resources WHERE teaching_piece_id = ? ORDER BY position",
-      )
-        .bind(piece.id)
-        .all();
-      // Defensive strip of `<cite>` tags from historical pieces the
-      // writer leaked them into. New generations are already clean
-      // (see services/content-cleanup.ts); this catches anything
-      // persisted before the fix shipped.
-      return {
-        ...piece,
-        content: stripCiteTags(JSON.parse((piece.content as string) || "[]") as ContentBlock[]),
-        concepts: JSON.parse((piece.concepts as string) || "[]"),
-        resources: resources.results,
-        model_used: (piece.model_used as string | null) ?? null,
-        source_context: JSON.parse((piece.source_context as string) || "[]"),
-      };
-    }),
-  );
+    isFinalized && pieces.length === 0 ? ((briefingMetadata.reason as string | undefined) ?? "unknown") : null;
 
   return c.json({
     briefing: {
@@ -136,7 +163,7 @@ briefingReadRoutes.get("/briefing/today", async (c) => {
       redundantDrafts: parseRedundantDrafts(briefing.redundant_drafts as string | null),
       noContentReason,
     },
-    pieces: piecesWithResources,
+    pieces,
     quiz,
   });
 });
@@ -163,10 +190,10 @@ briefingReadRoutes.get("/briefing/status", async (c) => {
 
   // Compute the average duration of recent successful briefings (last 10) for an adaptive ETA
   const durationsRow = await c.env.DB.prepare(
-    `SELECT AVG((julianday(updated_at) - julianday(created_at)) * 86400) as avg_seconds
+    `SELECT AVG((julianday(updated_at) - julianday(generated_at)) * 86400) as avg_seconds
      FROM (
-       SELECT created_at, updated_at FROM briefings
-       WHERE user_id = ? AND status IN ('generated', 'partial') AND updated_at > created_at
+       SELECT generated_at, updated_at FROM briefings
+       WHERE user_id = ? AND status IN ('generated', 'partial') AND updated_at > generated_at
        ORDER BY created_at DESC LIMIT 10
      )`,
   )
@@ -190,12 +217,14 @@ briefingReadRoutes.get("/briefing/status", async (c) => {
 
   return c.json({
     status: briefing?.status === "generating" ? "generating" : (briefing?.status ?? "idle"),
+    reason: metadata.reason ?? null,
+    addedPieces: metadata.addedPieces ?? null,
     step: metadata.step ?? null,
     stepLabel: metadata.stepLabel ?? null,
     details: metadata.details ?? [],
     waitingOnAi: metadata.waitingOnAi ?? false,
     stepStartedAt: metadata.stepStartedAt ?? null,
-    startedAt: toIso(briefing?.created_at) ?? null,
+    startedAt: toIso(briefing?.generated_at ?? briefing?.created_at),
     updatedAt: updatedAtIso,
     lastGenerated: toIso(briefing?.generated_at),
     averageDurationSeconds: avgSeconds,
@@ -225,31 +254,7 @@ briefingReadRoutes.get("/briefing/:date", async (c) => {
     return c.json({ error: "No briefing for this date" }, 404);
   }
 
-  const pieces = await c.env.DB.prepare(`SELECT * FROM teaching_pieces WHERE briefing_id = ? ORDER BY position DESC`)
-    .bind(briefing.id)
-    .all();
-
-  const piecesWithResources = await Promise.all(
-    pieces.results.map(async (piece) => {
-      const resources = await c.env.DB.prepare(
-        "SELECT * FROM piece_resources WHERE teaching_piece_id = ? ORDER BY position",
-      )
-        .bind(piece.id)
-        .all();
-      // Defensive strip of `<cite>` tags from historical pieces the
-      // writer leaked them into. New generations are already clean
-      // (see services/content-cleanup.ts); this catches anything
-      // persisted before the fix shipped.
-      return {
-        ...piece,
-        content: stripCiteTags(JSON.parse((piece.content as string) || "[]") as ContentBlock[]),
-        concepts: JSON.parse((piece.concepts as string) || "[]"),
-        resources: resources.results,
-        model_used: (piece.model_used as string | null) ?? null,
-        source_context: JSON.parse((piece.source_context as string) || "[]"),
-      };
-    }),
-  );
+  const { pieces, quiz } = await loadLessonDetails(c.env.DB, user.userId, briefing.id as string);
 
   return c.json({
     briefing: {
@@ -259,7 +264,8 @@ briefingReadRoutes.get("/briefing/:date", async (c) => {
       focusStatementAtBriefing: (briefing.focus_statement_at_briefing as string | null) ?? null,
       redundantDrafts: parseRedundantDrafts(briefing.redundant_drafts as string | null),
     },
-    pieces: piecesWithResources,
+    pieces,
+    quiz,
   });
 });
 

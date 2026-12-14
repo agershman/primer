@@ -9,7 +9,7 @@ interface UseQuizResult {
   submitting: boolean;
   fetchNext: () => Promise<void>;
   submitAnswer: (quizId: string, answer: string) => Promise<QuizAssessmentData>;
-  skipQuiz: (quizId: string) => Promise<void>;
+  skipQuiz: (quizId: string, inline?: boolean) => Promise<void>;
   clearAssessment: () => void;
 }
 
@@ -35,39 +35,20 @@ export function useQuiz(initialQuiz?: QuizData | null): UseQuizResult {
   const submitAnswer = useCallback(async (quizId: string, answer: string) => {
     setSubmitting(true);
     try {
-      const initial = await apiPost<QuizAssessmentData & { pending?: boolean }>(`/api/quiz/${quizId}/answer`, {
-        answer,
-      });
-      if (initial.pending) {
-        setAssessment({ ...initial, reasoning: "Assessing your answer…" });
-        const poll = async () => {
-          for (let i = 0; i < 20; i++) {
-            await new Promise((r) => setTimeout(r, 2000));
-            try {
-              const result = await apiGet<QuizAssessmentData & { pending?: boolean }>(`/api/quiz/${quizId}/assessment`);
-              if (!result.pending) {
-                setAssessment({ ...result, previousDepth: initial.previousDepth, conceptUpdated: true });
-                return result;
-              }
-            } catch {
-              break;
-            }
-          }
-        };
-        poll();
-        return initial;
-      }
-      setAssessment(initial);
-      return initial;
+      const result = await apiPost<QuizAssessmentData & { error?: string }>(`/api/quiz/${quizId}/answer`, { answer });
+      if (result.error || !result.conceptUpdated) throw new Error("Assessment unavailable");
+      setAssessment(result);
+      return result;
     } finally {
       setSubmitting(false);
     }
   }, []);
 
   const skipQuiz = useCallback(
-    async (quizId: string) => {
+    async (quizId: string, inline = false) => {
       await apiPost(`/api/quiz/${quizId}/skip`);
-      await fetchNext();
+      if (inline) setQuiz(null);
+      else await fetchNext();
     },
     [fetchNext],
   );

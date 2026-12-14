@@ -41,9 +41,9 @@ describe("server: per-piece source_context is captured + plumbed end-to-end", ()
     const parses = src.match(
       /source_context: JSON\.parse\(\(piece\.source_context as string\) \|\| "\[\]"\)/g,
     );
-    // Two routes (today + :date) both parse — pin both so a future
-    // refactor doesn't accidentally drop one.
-    expect(parses?.length ?? 0).toBeGreaterThanOrEqual(2);
+    // Both routes share one projection so their data cannot drift.
+    expect(parses).toHaveLength(1);
+    expect(src.match(/await loadLessonDetails\(/g)).toHaveLength(2);
   });
 });
 

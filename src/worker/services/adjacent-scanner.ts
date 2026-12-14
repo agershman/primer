@@ -67,6 +67,8 @@ export interface AdjacentScanOptions {
    *  for fetching every ArXiv feed only to throw the items away.
    *  When omitted (older callers / tests), every kind is allowed. */
   enabledSourceIds?: string[];
+  relevanceThreshold?: number;
+  nearMissFloor?: number;
 }
 
 function defaultAdjacentSpec(): ModelSpec {
@@ -145,6 +147,8 @@ export async function scanAdjacentSources(
   options: AdjacentScanOptions = {},
   env?: Env,
 ): Promise<ScanResult> {
+  const threshold = options.relevanceThreshold ?? 0.4;
+  const floor = Math.min(threshold, options.nearMissFloor ?? 0.25);
   const aboutStatement = options.aboutStatement ?? null;
   const focusStatement = options.focusStatement ?? null;
   const globalFilter = options.filterPrompt ?? null;
@@ -238,7 +242,7 @@ Score each item from 0.0 to 1.0 based on how relevant it is to the person's acti
 Higher scores for items that directly address concepts they're working with or learning, AND that match the user's focus and background.
 
 Return JSON: { "scores": [{"index": 0, "score": 0.7, "concepts": ["concept-name-1"], "reason": "short phrase explaining relevance"}] }
-Only include items with score >= 0.25. Omit items below that threshold entirely. Keep reasons under 15 words.`;
+Only include items with score >= ${floor}. Omit items below that threshold entirely. Keep reasons under 15 words.`;
 
     const itemList = bucket.items
       .map(
@@ -269,9 +273,9 @@ Only include items with score >= 0.25. Omit items below that threshold entirely.
           reason: scored.reason,
         };
 
-        if (scored.score >= 0.4) {
+        if (scored.score >= threshold) {
           relevant.push(scoredItem);
-        } else if (scored.score >= 0.25) {
+        } else if (scored.score >= floor) {
           nearMisses.push(scoredItem);
         }
       }

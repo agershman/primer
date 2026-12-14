@@ -17,7 +17,7 @@ import type { TtsAdapter, TtsResult } from "./types.js";
 
 const AUDIO_HEADERS = {
   "Content-Type": "audio/mpeg",
-  "Cache-Control": "public, max-age=86400",
+  "Cache-Control": "private, max-age=86400",
 };
 
 export class CloudflareTtsAdapter implements TtsAdapter {

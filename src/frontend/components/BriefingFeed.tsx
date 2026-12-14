@@ -3,8 +3,9 @@ import { useBookmarks } from "../hooks/useBookmarks";
 import { useGeneration } from "../hooks/useGeneration";
 import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
 import { useNotifications } from "../hooks/useNotifications";
-import type { BriefingData, BriefingListItem, FeedbackDelta, TeachingPieceData } from "../types";
+import type { BriefingData, BriefingListItem, FeedbackDelta, QuizData, TeachingPieceData } from "../types";
 import { apiGet, apiPost } from "../utils/api";
+import { CalibrationQuiz } from "./CalibrationQuiz";
 import { FeedbackToast } from "./FeedbackToast";
 import { GenerationProgress } from "./GenerationProgress";
 import { PipelineTrace } from "./PipelineTrace";
@@ -111,8 +112,8 @@ export function BriefingFeed() {
     if (outcome) {
       if (outcome.kind === "no_new_content") {
         setToast({ message: copyForNoNewContent(outcome.reason), tone: "neutral" });
-      } else if (outcome.kind === "failed") {
-        setToast({ message: copyForFailure(outcome.reason), tone: "negative" });
+      } else if (outcome.kind === "failed" && outcome.reason === "cancelled") {
+        setToast({ message: "Run cancelled.", tone: "neutral" });
       }
       generation.clearOutcome();
     }
@@ -225,7 +226,7 @@ export function BriefingFeed() {
   }, []);
 
   const hasContent = items.length > 0;
-  const showInlineEmpty = !loading && !hasContent && !generation.generating && !error;
+  const showInlineEmpty = !loading && !hasContent && !generation.generating && !error && !generation.lastFailure;
 
   return (
     <div className="animate-fade-in">
@@ -260,12 +261,18 @@ export function BriefingFeed() {
         </div>
       )}
 
+      {generation.lastFailure && !generation.generating && (
+        <div role="alert" className="rounded-lg border border-negative-dim bg-negative-dim/30 p-4 mb-6">
+          <p className="font-ui text-sm text-negative">{copyForFailure(generation.lastFailure)}</p>
+        </div>
+      )}
+
       {showInlineEmpty && (
         <div className="border border-border-subtle rounded-lg p-8 text-center">
           <p className="font-display text-base text-text-secondary mb-2">No briefings yet.</p>
           <p className="font-ui text-sm text-text-dim">
-            Click <span className="font-medium text-text-primary">Generate now</span> above to run your first one, or
-            wait for tomorrow morning's scheduled run.
+            Choose a source in Settings and check that it has recent activity. For RSS, add a feed URL as well. Then
+            click <span className="font-medium text-text-primary">Generate now</span>.
           </p>
         </div>
       )}
@@ -350,6 +357,7 @@ function FeedActionBar({ generating, cancelling, onGenerate }: FeedActionBarProp
 }
 
 interface BriefingSectionResponse {
+  quiz?: QuizData | null;
   briefing: BriefingData | null;
   pieces: TeachingPieceData[];
 }
@@ -384,6 +392,7 @@ function BriefingSection({
 }: BriefingSectionProps) {
   const [briefing, setBriefing] = useState<BriefingData | null>(null);
   const [pieces, setPieces] = useState<TeachingPieceData[]>([]);
+  const [quiz, setQuiz] = useState<QuizData | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -402,6 +411,7 @@ function BriefingSection({
             .then((data) => {
               setBriefing(data.briefing);
               setPieces(data.pieces);
+              setQuiz(data.quiz ?? null);
               setLoaded(true);
             })
             .catch((err) => {
@@ -506,6 +516,11 @@ function BriefingSection({
             </div>
           )}
 
+          {quiz && (
+            <div className="my-6 border-t border-border-subtle pt-6">
+              <CalibrationQuiz key={quiz.id} initialQuiz={quiz} inline />
+            </div>
+          )}
           <PipelineTrace briefingId={briefing.id} />
         </>
       )}
@@ -526,14 +541,15 @@ function DateHeader({ date }: { date: string }) {
 }
 
 function formatDateHeading(dateStr: string): { day: string; relative: string } {
-  const date = new Date(`${dateStr}T12:00:00Z`);
+  const date = new Date(`${dateStr}T12:00:00`);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const diffDays = Math.round((today.getTime() - target.getTime()) / (1000 * 60 * 60 * 24));
 
   let relative = "";
-  if (diffDays === 0) relative = "today";
+  if (diffDays < 0) relative = "";
+  else if (diffDays === 0) relative = "today";
   else if (diffDays === 1) relative = "yesterday";
   else if (diffDays < 7) relative = `${diffDays} days ago`;
   else if (diffDays < 14) relative = "last week";
@@ -572,7 +588,7 @@ function copyForNoNewContent(reason: string): string {
     case "no_candidates":
       return "Nothing new surfaced — your sources didn't have anything fresh to teach yet.";
     case "monthly_budget_exceeded":
-      return "Monthly LLM budget reached. Generation will resume next cycle.";
+      return "Monthly AI budget reached. New briefings are paused until the budget resets or you raise it.";
     case "cancelled":
       return "Run cancelled.";
     default:
@@ -583,10 +599,16 @@ function copyForNoNewContent(reason: string): string {
 function copyForFailure(reason: string): string {
   switch (reason) {
     case "all_pieces_failed":
-      return "Generation finished but every piece errored — likely a transient AI hiccup.";
+      return "Primer couldn’t write any lessons. Check the selected writing model and its API key.";
+    case "missing_provider":
+      return "Primer needs an Anthropic or OpenAI API key on the API Worker before it can write lessons.";
+    case "source_error":
+      return "Primer couldn’t finish reading or analyzing your sources. Check source access and AI settings.";
+    case "connection_lost":
+      return "Lost contact with Primer. Reload to check whether your briefing finished.";
     case "monthly_budget_exceeded":
-      return "Monthly LLM budget reached. Generation will resume next cycle.";
+      return "Monthly AI budget reached. New briefings are paused until the budget resets or you raise it.";
     default:
-      return "Generation failed. Check the bell for details.";
+      return "Primer could not finish the last briefing. Try again or check the Worker logs.";
   }
 }

@@ -60,7 +60,7 @@ class FakeD1 {
               return (row ? { id: row.id } : null) as T | null;
             }
 
-            if (normalized.includes("AVG((julianday(updated_at) - julianday(created_at))")) {
+            if (normalized.includes("AVG((julianday(updated_at) - julianday(generated_at))")) {
               return { avg_seconds: null } as T;
             }
 

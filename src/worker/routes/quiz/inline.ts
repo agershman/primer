@@ -10,6 +10,7 @@
  */
 
 import { Hono } from "hono";
+import { stream } from "hono/streaming";
 import type { Env, UserContext } from "../../types.js";
 import { runAssessment } from "./shared.js";
 
@@ -21,7 +22,7 @@ quizInlineRoutes.get("/quiz/next", async (c) => {
   const user = c.get("user");
 
   const quiz = await c.env.DB.prepare(
-    `SELECT q.*, c.canonical_name as concept_name, cd.depth_score
+    `SELECT q.*, c.canonical_name as concept_name, cd.depth_score, cd.confidence
      FROM calibration_quizzes q
      JOIN concepts c ON q.concept_id = c.id
      LEFT JOIN concept_depth cd ON q.concept_id = cd.concept_id
@@ -42,6 +43,7 @@ quizInlineRoutes.get("/quiz/next", async (c) => {
       concept: quiz.concept_name,
       conceptId: quiz.concept_id,
       conceptDepth: (quiz.depth_score as number) ?? 0,
+      confidence: quiz.confidence ?? null,
       question: quiz.question,
       context: quiz.context,
       type: quiz.quiz_type,
@@ -54,50 +56,45 @@ quizInlineRoutes.post("/quiz/:id/answer", async (c) => {
   const quizId = c.req.param("id");
   const body = await c.req.json<{ answer: string }>();
 
-  await c.env.DB.prepare(
-    `UPDATE calibration_quizzes SET user_answer = ?, status = 'answered',
-     completed_at = datetime('now') WHERE id = ? AND user_id = ?`,
-  )
+  if (typeof body.answer !== "string" || !body.answer.trim()) return c.json({ error: "Answer required" }, 400);
+  const db = c.env.DB;
+  // Claim the question before paying for a grade. A dead Worker leaves
+  // a pending question that can be reclaimed after five minutes.
+  const claim = await db
+    .prepare(
+      `UPDATE calibration_quizzes SET user_answer = ?, completed_at = datetime('now')
+     WHERE id = ? AND user_id = ? AND status = 'pending'
+       AND (completed_at IS NULL OR completed_at < datetime('now','-5 minutes'))`,
+    )
     .bind(body.answer, quizId, user.userId)
     .run();
+  if (!claim.meta.changes) return c.json({ error: "Question already submitted or unavailable" }, 409);
 
-  // Run assessment inline (waitUntil gets killed in local wrangler).
-  // Return an immediate acknowledgment so the UI can advance, then
-  // the assessment result is available via GET /quiz/:id/assessment.
-  const env = c.env;
-  const db = c.env.DB;
-  const userId = user.userId;
-  const settings = user.settings?.signalSurfaceMap as Record<string, unknown> | null;
-  const answer = body.answer;
-
-  // Fire-and-forget inline (will complete before the connection closes
-  // in production; in local dev it runs synchronously in the same request
-  // context but the client gets a fast response since we don't await it
-  // on the response path when the sync flag is absent).
-  const doAssess = async () => {
+  // Keep the request alive until the actual score is available. Returning
+  // zeros and grading after the response could lose slow assessments.
+  const grade = runAssessment(c.env, db, user.userId, quizId, body.answer, user.settings.signalSurfaceMap).catch(
+    async (error) => {
+      console.error("[quiz] Assessment failed:", error);
+      await db
+        .prepare(
+          "UPDATE calibration_quizzes SET completed_at = NULL WHERE id = ? AND user_id = ? AND status = 'pending'",
+        )
+        .bind(quizId, user.userId)
+        .run();
+      return { error: "Assessment failed" };
+    },
+  );
+  c.executionCtx.waitUntil(grade);
+  c.header("Content-Type", "application/json; charset=utf-8");
+  c.header("Cache-Control", "no-store");
+  return stream(c, async (out) => {
+    await out.write(" ");
+    const heartbeat = setInterval(() => void out.write(" "), 25_000);
     try {
-      await runAssessment(env, db, userId, quizId, answer, settings);
-    } catch (err) {
-      console.error("[quiz] Background assessment failed:", err);
+      await out.write(JSON.stringify(await grade));
+    } finally {
+      clearInterval(heartbeat);
     }
-  };
-
-  // Use waitUntil if available, otherwise run inline.
-  try {
-    c.executionCtx.waitUntil(doAssess());
-  } catch {
-    // waitUntil may not work in local dev — run inline as fallback.
-    await doAssess();
-  }
-
-  return c.json({
-    assessedDepth: 0,
-    previousDepth: 0,
-    reasoning: "Assessing your answer…",
-    gaps: { summary: "", specifics: [] },
-    learningPath: [],
-    conceptUpdated: false,
-    pending: true,
   });
 });
 
@@ -140,12 +137,13 @@ quizInlineRoutes.post("/quiz/:id/skip", async (c) => {
   const user = c.get("user");
   const quizId = c.req.param("id");
 
-  await c.env.DB.prepare(
+  const skipped = await c.env.DB.prepare(
     `UPDATE calibration_quizzes SET status = 'skipped',
-     completed_at = datetime('now') WHERE id = ? AND user_id = ?`,
+     completed_at = datetime('now') WHERE id = ? AND user_id = ? AND status = 'pending' AND (completed_at IS NULL OR completed_at < datetime('now','-5 minutes'))`,
   )
     .bind(quizId, user.userId)
     .run();
 
+  if (!skipped.meta.changes) return c.json({ error: "Question already submitted or unavailable" }, 409);
   return c.json({ ok: true });
 });

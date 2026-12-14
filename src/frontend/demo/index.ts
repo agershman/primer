@@ -1,15 +1,9 @@
 import { DEMO_ANALYTICS_BRIEFINGS, DEMO_ANALYTICS_CONCEPTS, DEMO_ANALYTICS_COST } from "./analytics";
-import { DEMO_BRIEFING_LIST, DEMO_DATES_RESPONSE, DEMO_STATUS, getDemoBriefingByDate } from "./briefings";
+import { DEMO_BRIEFING_LIST, DEMO_DATES_RESPONSE, DEMO_STATUS, dateStr, getDemoBriefingByDate } from "./briefings";
 import { DEMO_CONCEPT_RELATIONS, DEMO_CONCEPTS } from "./concepts";
 import { DEMO_ME } from "./me";
 import { DEMO_NOTIFICATIONS } from "./notifications";
 import { getDemoPipeline } from "./pipeline";
-
-function dateStr(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().slice(0, 10);
-}
 
 /**
  * Maps an API method+path to static demo fixture data.
@@ -339,6 +333,16 @@ export function resolveDemoResponse(method: string, rawPath: string): unknown | 
 
   // POST routes
   if (method === "POST") {
+    if (/^\/api\/quiz\/[^/]+\/answer$/.test(path)) {
+      return {
+        assessedDepth: 2.5,
+        previousDepth: 2,
+        reasoning: "Sample assessment. Demo mode doesn’t grade or save your answer.",
+        gaps: { summary: "", specifics: [] },
+        learningPath: [],
+        conceptUpdated: true,
+      };
+    }
     if (path === "/api/briefing/generate") {
       return { status: "generated" };
     }

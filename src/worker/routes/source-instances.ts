@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { resolveModel } from "../config/models.js";
 import {
   createSourceInstance,
   deleteSourceInstance,
@@ -127,12 +128,13 @@ sourceInstanceRoutes.post("/source-instances/suggest", async (c) => {
   await seedDefaultSourceInstancesIfEmpty(c.env.DB);
   const existing = await listSourceInstances(c.env.DB);
 
-  if (!c.env.ANTHROPIC_API_KEY) {
-    return c.json({ error: "Suggestions require an Anthropic API key" }, 400);
+  if (!c.env.ANTHROPIC_API_KEY && !c.env.OPENAI_API_KEY) {
+    return c.json({ error: "Suggestions require an Anthropic or OpenAI API key" }, 400);
   }
   const llm = llmClient(c.env);
 
   const suggestions = await suggestSourceInstances(c.env.DB, user.userId, llm, {
+    modelSpec: resolveModel(user.settings.signalSurfaceMap, "adjacentScoring", c.env),
     aboutStatement: user.aboutStatement,
     focusStatement: user.focusStatement,
     existingSourceKeys: existing.map((s) => `${s.label} (${s.url ?? "no url"})`),

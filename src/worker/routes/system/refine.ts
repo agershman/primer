@@ -21,9 +21,9 @@
 
 import { Hono } from "hono";
 import { parseBody, RefinePromptRequest } from "../../../shared/schemas.js";
+import { resolveModel } from "../../config/models.js";
 import { recordTokenUsage } from "../../db/queries.js";
 import { llmClient } from "../../integrations/llm/dispatcher.js";
-import type { ModelSpec } from "../../integrations/llm/types.js";
 import type { Env, UserContext } from "../../types.js";
 
 type AppEnv = { Bindings: Env; Variables: { user: UserContext } };
@@ -168,10 +168,8 @@ ${rulesBlock}`;
     : `User's draft:\n\n${draft}`;
 
   const llm = llmClient(c.env);
-  // Hard-coded to Sonnet 4 — the persona refinement step is short,
-  // user-visible, and benefits from the smarter model. The override is
-  // not exposed to per-use-case selection because the call site is rare.
-  const refinementSpec: ModelSpec = { provider: "anthropic", model: "claude-sonnet-4-20250514" };
+  // Use the configured writing model for this short, reader-facing task.
+  const refinementSpec = resolveModel(user.settings.signalSurfaceMap, "chat", c.env);
   try {
     const { result, usage } = await llm.generateJson<{ refined: string; rationale: string }>({
       spec: refinementSpec,

@@ -22,7 +22,7 @@ export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
  */
 export interface ModelSpec {
   provider: ProviderId;
-  /** Provider-native model id (e.g. `claude-sonnet-4-20250514`, `gpt-5`). */
+  /** Provider-native model id (e.g. `claude-sonnet-4-6`, `gpt-5`). */
   model: string;
   /** Optional reasoning configuration. Adapters ignore fields that don't
    *  apply to the underlying provider (e.g. OpenAI consumes `effort`,
@@ -50,6 +50,8 @@ export interface NormalizedUsage {
   reasoningTokens?: number;
   cacheReadTokens?: number;
   cacheWriteTokens?: number;
+  /** Billable searches reported by the provider, independent of result count. */
+  webSearchRequests?: number;
 }
 
 export interface ChatMessage {

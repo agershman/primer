@@ -207,8 +207,8 @@ describe("Anthropic credential doc", () => {
   it("calls out the actual model IDs Primer uses by default", async () => {
     const src = await read("src/frontend/help/credentials/anthropic.md");
     expect(src).toContain("claude-haiku-4-5-20251001");
-    expect(src).toContain("claude-sonnet-4-20250514");
-    expect(src).toContain("claude-opus-4-20250514");
+    expect(src).toContain("claude-sonnet-4-6");
+    expect(src).toContain("claude-opus-4-6");
   });
 
   it("notes the messages endpoint + x-api-key header", async () => {

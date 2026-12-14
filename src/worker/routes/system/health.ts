@@ -12,6 +12,7 @@
  */
 
 import { Hono } from "hono";
+import { getConfiguredProviders } from "../../integrations/llm/dispatcher.js";
 import type { Env, UserContext } from "../../types.js";
 
 type AppEnv = { Bindings: Env; Variables: { user: UserContext } };
@@ -21,10 +22,7 @@ export const systemHealthRoutes = new Hono<AppEnv>();
 systemHealthRoutes.get("/health", async (c) => {
   const checks: Record<string, "ok" | "error"> = {
     d1: "error",
-    anthropic: "error",
-    linear: "error",
-    slack: "error",
-    incident_io: "error",
+    llm: getConfiguredProviders(c.env).length > 0 ? "ok" : "error",
   };
 
   try {
@@ -34,16 +32,17 @@ systemHealthRoutes.get("/health", async (c) => {
     /* d1 unreachable */
   }
 
-  if (c.env.ANTHROPIC_API_KEY) checks.anthropic = "ok";
-  if (c.env.LINEAR_API_KEY) checks.linear = "ok";
-  if (c.env.SLACK_TOKEN) checks.slack = "ok";
-  if (c.env.INCIDENT_IO_API_KEY) checks.incident_io = "ok";
-
   // Optional integrations — only show as `ok` when configured. Never
   // contributes to overall `degraded` status (the lack of an optional
   // key is not a problem). Returned as `optional` so the frontend
   // health view can render them as informational rows.
   const optional: Record<string, "ok" | "missing"> = {
+    anthropic: c.env.ANTHROPIC_API_KEY ? "ok" : "missing",
+    openai: c.env.OPENAI_API_KEY ? "ok" : "missing",
+    github: c.env.GITHUB_TOKEN ? "ok" : "missing",
+    slack: c.env.SLACK_TOKEN ? "ok" : "missing",
+    linear: c.env.LINEAR_API_KEY ? "ok" : "missing",
+    incident_io: c.env.INCIDENT_IO_API_KEY ? "ok" : "missing",
     openai_tts: c.env.OPENAI_API_KEY ? "ok" : "missing",
     elevenlabs_tts: c.env.ELEVENLABS_API_KEY ? "ok" : "missing",
   };

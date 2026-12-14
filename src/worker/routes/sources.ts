@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { isSourceId, SOURCE_DESCRIPTIONS } from "../../shared/sources.js";
+import { resolveModel } from "../config/models.js";
 import { listSourceInstances } from "../db/source-instance-queries.js";
 import { llmClient } from "../integrations/llm/dispatcher.js";
 import { suggestEnabledSources } from "../services/source-suggester.js";
@@ -71,6 +72,7 @@ sourcesRoutes.post("/sources/suggest-enabled", async (c) => {
 
   const llm = llmClient(env);
   const suggestions = await suggestEnabledSources(env.DB, user.userId, llm, available, {
+    modelSpec: resolveModel(user.settings.signalSurfaceMap, "adjacentScoring", c.env),
     aboutStatement: user.aboutStatement,
     focusStatement: user.focusStatement,
   });

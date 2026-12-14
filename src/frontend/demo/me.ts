@@ -1,7 +1,7 @@
 export const DEMO_ME = {
   email: "alex@example.com",
   displayName: "Alex Chen",
-  avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=AlexChen",
+  avatarUrl: null,
   focusStatement:
     "Improving our API gateway reliability and migrating from REST to gRPC for internal services. Also exploring OpenTelemetry for distributed tracing.",
   focusVersionId: "fv_demo_1",

@@ -73,6 +73,7 @@ quizBaselineRoutes.get("/quiz/baseline", async (c) => {
       const spec = resolveModel(
         user.settings?.signalSurfaceMap as Record<string, unknown> | null | undefined,
         "quizGeneration",
+        c.env,
       );
       await generateBaselineQuestions(c.env, user.userId, spec, user.aboutStatement);
 
@@ -330,6 +331,7 @@ quizBaselineRoutes.post("/quiz/baseline/prepare", async (c) => {
   const spec = resolveModel(
     user.settings?.signalSurfaceMap as Record<string, unknown> | null | undefined,
     "quizGeneration",
+    c.env,
   );
 
   let notificationId: string | null = null;

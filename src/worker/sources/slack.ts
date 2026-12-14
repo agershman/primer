@@ -497,7 +497,7 @@ export const slackProvider: SourceProvider = {
     if (threadsWithReplies.some((t) => t.messages.length >= 2)) {
       try {
         const { analyzeSlackConversations } = await import("../services/slack-analyzer.js");
-        const conceptExtractionSpec = resolveModel(sourceConfig, "conceptExtraction");
+        const conceptExtractionSpec = resolveModel(sourceConfig, "conceptExtraction", ctx.env);
         const insights = await analyzeSlackConversations(
           ctx.db,
           ctx.userId,

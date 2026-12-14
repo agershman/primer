@@ -251,7 +251,8 @@ function normalizeUsage(usage: OpenAIWireUsage | undefined): NormalizedUsage {
   // cost is identical either way (`estimateLlmCost` charges both at
   // output rate when no `reasoningPer1M` is configured).
   return {
-    inputTokens: usage.prompt_tokens ?? 0,
+    // Cached tokens are a subset of prompt_tokens. Charge them once.
+    inputTokens: Math.max(0, (usage.prompt_tokens ?? 0) - (usage.prompt_tokens_details?.cached_tokens ?? 0)),
     outputTokens: Math.max(0, completion - reasoning),
     reasoningTokens: reasoning > 0 ? reasoning : undefined,
     cacheReadTokens: usage.prompt_tokens_details?.cached_tokens,

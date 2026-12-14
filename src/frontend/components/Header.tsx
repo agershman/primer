@@ -410,7 +410,9 @@ function AvatarMenu({
           </button>
 
           {/* Demo mode toggle */}
-          <DemoModeMenuItem onClose={() => setOpen(false)} />
+          {!(import.meta.env.DEV && import.meta.env.MODE === "demo") && (
+            <DemoModeMenuItem onClose={() => setOpen(false)} />
+          )}
         </div>
       )}
     </div>
