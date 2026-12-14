@@ -1,6 +1,6 @@
 # Primer
 
-Primer turns a question, a passage or a work signal into a short lesson you can revisit. Start with the illustrated collection, choose a reading depth and try the question at the end. Follow an interest for tomorrow or let Primer pick something unexpected.
+Primer turns a question, a passage or a publication excerpt into a short lesson you can revisit. Start with the illustrated collection, choose a reading depth and try the question at the end. Follow an interest for tomorrow or let Primer pick something unexpected.
 
 ## Try it locally
 
@@ -12,25 +12,25 @@ bun run db:reader
 bun run dev:reader
 ```
 
-Open [localhost:5180](http://localhost:5180). The local Worker uses a test identity and local D1. Keep it on loopback. No credentials are needed for the collection, notes, saving or review. Live research requires an AI binding and explicit opt-in. For a sample of the original work experience, run `bun run demo` and open [localhost:5181](http://localhost:5181).
+Open [localhost:5180](http://localhost:5180). The local Worker uses a test identity and local D1. Keep it on loopback. No credentials are needed for the collection, notes, saving or review. Live research requires an AI binding and explicit opt-in. For a local browser-only edition without connected services, run `bun run demo` and open [localhost:5181](http://localhost:5181).
 
-## Two starting points
+## Finding your way
 
 | Surface | What it does | Where to look |
 | --- | --- | --- |
 | Today and Ask | Suggest a published lesson or offer a separate research action | `/` and `/ask` |
 | Trails, Review and Saved | Explore a subject, practice recall and keep a reading list | `/trails`, `/review`, `/saved` |
-| Your world | Add notes, links, text files and interests. Set a default depth and optional audience | `/world` |
-| Work | Build briefings from configured work sources using About, Focus and calibration | `/work`, `/admin/sources` and [work usage](dev-docs/usage.md) |
+| Your world | Choose interests, reading depth and audience. See review progress and manage the monthly AI limit | `/world` |
+| Your sources | Write notes, import text, follow publications and select excerpts | `/sources` and [reading guide](dev-docs/usage.md) |
 
 A private note can influence the daily selection through local word matching. A link is stored as text. To teach from an article, paste the relevant passage and choose **Ask about this passage**. A generated lesson retains a copy of that passage. Public research sends a question to Cloudflare AI and looks up suggested article titles on English Wikipedia. A second model call checks the draft against the retrieved text. This can still miss mistakes. Inspect **How do we know?** for the evidence.
 
-Work is optional. Its feed list starts empty. Read the [credential guides](src/frontend/help/credentials/overview.md) before connecting anything. Work sources and the reader’s notes are separate.
+There is one reader. Existing bookmarks such as `/work` and `/admin/sources` open Your sources. The publication list starts empty. See [provider credentials](src/frontend/help/credentials/overview.md) for integration permissions. Only explicitly configured connections can appear, and previews never run on a schedule in the private deployment.
 
 ## Deploying Primer
 
 - **One person on Cloudflare** — use the [single Worker runbook](dev-docs/personal.md). It covers Access, D1, Workers AI, static assets, validation and rollback. `bun run deploy:personal` targets this profile.
-- **Separate Worker and Pages** — see [the split deployment guide](dev-docs/deploying.md). The existing `deploy` and `deploy:api` scripts target that setup.
+- **Separate Worker and Pages** — see [the split deployment guide](dev-docs/deploying.md). The `deploy` and `deploy:api` scripts target that setup, including its compatibility API and separate job schedule.
 
 Both profiles use the same numbered D1 migrations. Apply migrations to the intended database before deploying. The repository has no automatic production deployment on merge.
 

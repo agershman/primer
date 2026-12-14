@@ -1,17 +1,11 @@
 // Adding a trail must not create an unreviewable card, change old identifiers,
 // or let expired and reference-only notes silently personalize an edition.
-import {lessonText} from "../../src/shared/reading-schemas";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { sourcePreferences } from "../../src/worker/config/signal-surfaces";
+import { lessonText } from "../../src/shared/reading-schemas";
 import { collection } from "../../src/shared/collection";
-import {
-  chooseLesson,
-  emptyShelf,
-  nextDay,
-  pickEdition,
-  reviewResult,
-  type Shelf,
-} from "../../src/shared/reading";
+import { chooseLesson, emptyShelf, nextDay, pickEdition, reviewResult, type Shelf } from "../../src/shared/reading";
 
 describe("reading decisions", () => {
   const day = "2026-12-31";
@@ -71,4 +65,16 @@ it("sends every private asset through authentication and keeps preview URLs off"
   expect(config).toContain("preview_urls = false");
   expect(config).toContain('PRIMER_AUTH_MODE = "cloudflare-access"');
   expect(config).not.toMatch(/PRIMER_DEV_USER|ALLOWED_EMAIL_DOMAINS/);
+});
+
+it("drops inherited sample maps without discarding a reader’s configured services", () => {
+  const stored = {
+    channelMappings: { sample: ["old"] },
+    externalSources: { sample: true },
+    teamMappings: { team: {} },
+    github: { username: "reader" },
+    slack: { channels: ["chosen"] },
+  };
+  expect(sourcePreferences(JSON.stringify(stored))).toEqual({ github: stored.github, slack: stored.slack });
+  expect(sourcePreferences(null)).toEqual({});
 });

@@ -4,8 +4,8 @@
   "description": "Illustrated lessons for curious readers",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8f8f6",
-  "theme_color": "#9e6e2f",
+  "background_color": "#fbfaf6",
+  "theme_color": "#fbfaf6",
   "orientation": "any",
   "icons": [
     {

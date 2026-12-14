@@ -20,6 +20,7 @@ readingRoutes.get("/reader", async (c) => {
     ...shelf,
     lessons,
     canResearch: researchReady(c.env),
+    canManageSources: user.isAdmin,
   });
 });
 readingRoutes.post("/reader/state", async (c) => {
@@ -44,7 +45,8 @@ readingRoutes.post("/reader/research", async (c) => {
   const stored = await readShelf(db, user.userId);
   if (stored.state.audience === "young" || audience === "young")
     return c.json({ error: "This profile uses the edited collection." }, 403);
-  const passage = noteId ? stored.state.notes.find((n) => n.id === noteId)?.text : undefined;
+  const note = noteId ? stored.state.notes.find((n) => n.id === noteId) : undefined;
+  const passage = note?.text;
   if (noteId && (!passage || passage.length < 80))
     return c.json({ error: "A saved passage of at least 80 characters is required." }, 400);
   const notice = await createNotification(db, user.userId, {
@@ -65,6 +67,7 @@ readingRoutes.post("/reader/research", async (c) => {
         day: userToday(user.timezone),
         cap: user.settings.budgetCapMonthly ?? 20,
         passage,
+        source: note?.source,
       });
     } catch (e) {
       error = e instanceof ReaderError ? e.message : "Research is unavailable right now.";

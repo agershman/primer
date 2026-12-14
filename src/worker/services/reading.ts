@@ -33,6 +33,7 @@ interface ResearchRequest {
   day: string;
   cap: number;
   passage?: string;
+  source?: Lesson["sources"][number];
 }
 export async function researchLesson(env: Env, request: ResearchRequest): Promise<Lesson> {
   const { userId, id, question, audience, day, cap, passage } = request;
@@ -102,7 +103,9 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
       keywords: (draft.trail + " " + draft.title).toLowerCase(),
       passage,
       sources: passage
-        ? []
+        ? request.source
+          ? [request.source]
+          : []
         : [...new Set(verdict.sources)].map((n) => ({
             label: "Wikipedia · " + evidence[n - 1].title,
             url: evidence[n - 1].url,

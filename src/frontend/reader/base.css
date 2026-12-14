@@ -1,0 +1,18 @@
+@import "tailwindcss" source(none);
+@source "./";
+@source "../components/DictationButton.tsx";
+
+@theme {
+  --font-display: "Playfair Display Variable", Georgia, serif;
+  --font-ui: "IBM Plex Sans Variable", "Helvetica Neue", -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+  --color-negative: #9a3d27;
+  --color-negative-dim: #fae5dc;
+}
+
+body {
+  background: #fbfaf6;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

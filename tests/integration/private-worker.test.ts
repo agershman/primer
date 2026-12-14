@@ -64,10 +64,13 @@ it("serves the owner, limits writes to this origin and rejects another valid ide
   const shelf = await visit("/api/reader", token);
   expect(shelf.headers.get("Cache-Control")).toContain("no-store");
   expect(await shelf.json()).toMatchObject({ state: emptyShelf, revision: 0 });
+  expect((await visit("/api/reader/sources", token)).status).toBe(200);
+  expect((await visit("/api/briefing/today", token)).status).toBe(404);
+  expect((await visit("/api/briefing/generate", token, "{}")).status).toBe(404);
   const result = await visit("/api/reader/state", token, JSON.stringify({ state: emptyShelf, revision: 0 }));
   expect(result.status).toBe(200);
   const share = await visit("/share", token, new URLSearchParams({ text: "a & b" }));
   expect(share.status).toBe(303);
-  expect(share.headers.get("Location")).toBe(root + "/world#inbox=a%20%26%20b");
+  expect(share.headers.get("Location")).toBe(root + "/sources#inbox=a%20%26%20b");
   expect(await (await visit("/api/reader", token)).json()).toMatchObject({ revision: 1, state: emptyShelf });
 });

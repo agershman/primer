@@ -57,3 +57,23 @@ export async function publishLesson(db: D1Database, userId: string, lesson: Less
 export async function failResearch(db: D1Database, userId: string, id: string) {
   await db.prepare("UPDATE reading_requests SET status='failed' WHERE user_id=? AND id=?").bind(userId, id).run();
 }
+
+export async function saveReadingLimit(db: D1Database, userId: string, limit: number) {
+  await db
+    .prepare("UPDATE user_settings SET budget_cap_monthly=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?")
+    .bind(limit, userId)
+    .run();
+}
+
+// Update only this connection, keeping changes from other tabs.
+export async function setConnection(db: D1Database, userId: string, id: string, enabled: boolean) {
+  await db
+    .prepare(`UPDATE user_settings SET enabled_source_ids=(
+    SELECT json_group_array(value) FROM (
+      SELECT value FROM json_each(COALESCE(enabled_source_ids,'[]')) WHERE value<>?
+      UNION SELECT ? WHERE ?=1
+    )
+  ), updated_at=CURRENT_TIMESTAMP WHERE user_id=?`)
+    .bind(id, id, Number(enabled), userId)
+    .run();
+}

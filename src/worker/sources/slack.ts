@@ -494,7 +494,7 @@ export const slackProvider: SourceProvider = {
     }
 
     // Run LLM conversation analysis on threads with enough content.
-    if (threadsWithReplies.some((t) => t.messages.length >= 2)) {
+    if (!ctx.previewOnly && threadsWithReplies.some((t) => t.messages.length >= 2)) {
       try {
         const { analyzeSlackConversations } = await import("../services/slack-analyzer.js");
         const conceptExtractionSpec = resolveModel(sourceConfig, "conceptExtraction", ctx.env);

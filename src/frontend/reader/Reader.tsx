@@ -1,12 +1,14 @@
 import { ArrowRight, Bookmark, BookOpen, Layers, NotebookPen, PenLine, Route, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { collection } from "../../shared/collection";
 import { type Lesson, nextDay, pickEdition, type Shelf } from "../../shared/reading";
 
 import { Article } from "./Article";
 import { Ask } from "./Ask";
 import { Review, Saved, Trails } from "./Collection";
+import { readerDestination } from "./navigation";
+import { Sources } from "./Sources";
 import { Today } from "./Today";
 import { useShelf } from "./useShelf";
 import { World } from "./World";
@@ -27,8 +29,8 @@ const tabs = [
 export function Reader() {
   const { data, update, include, error, pending } = useShelf();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const path = pathname.replace(/\/$/, "") || "/";
+  const { pathname, hash, search } = useLocation();
+  const path = pathname.replace(/\/+$/, "").toLowerCase() || "/";
   const [today, setToday] = useState(calendarDay);
   const [back, setBack] = useState(false);
   const state = data?.state;
@@ -98,6 +100,8 @@ export function Reader() {
       </button>
     </aside>
   );
+  const destination = readerDestination(path, hash);
+  if (destination) return <Navigate replace to={destination} />;
   if (!data || !state)
     return (
       <div className="edition">
@@ -110,14 +114,40 @@ export function Reader() {
       </div>
     );
   const asking = path === "/ask" || (path === "/" && state.first);
-  const current = path.startsWith("/read/") ? byId(path.split("/")[2]) : undefined;
+  const current = /^\/read\/[a-z0-9-]+$/.test(path) ? byId(path.split("/")[2]) : undefined;
   const trailNames = Array.from(new Set(lessons.map((l) => l.trail)));
   function content(s: Shelf) {
     if (asking)
-      return <Ask state={s} lessons={lessons} canResearch={!!data?.canResearch} open={open} surprise={surprise} />;
+      return (
+        <Ask
+          key={search}
+          state={s}
+          lessons={lessons}
+          canResearch={!!data?.canResearch}
+          open={open}
+          surprise={surprise}
+        />
+      );
+    if (path === "/sources")
+      return (
+        <Sources
+          canManageSources={!!data?.canManageSources}
+          state={s}
+          today={today}
+          update={update}
+          canResearch={!!data?.canResearch}
+        />
+      );
     if (path === "/world")
       return (
-        <World canResearch={data?.canResearch ?? false} state={s} update={update} today={today} trails={trailNames} />
+        <World
+          canManageSources={!!data?.canManageSources}
+          canResearch={data?.canResearch ?? false}
+          state={s}
+          update={update}
+          today={today}
+          trails={trailNames}
+        />
       );
     if (path === "/trails") return <Trails lessons={lessons} state={s} trailNames={trailNames} />;
     if (path === "/saved") return <Saved saved={s.saved.map(byId).filter((l): l is Lesson => !!l)} />;
@@ -150,7 +180,7 @@ export function Reader() {
       );
     return (
       <main className="measure">
-        <h1>Lesson unavailable</h1>
+        <h1>{path.startsWith("/read/") ? "Lesson unavailable" : "We couldn’t find that page"}</h1>
         <Link to="/trails" className="under">
           Open the collection
         </Link>
@@ -193,9 +223,13 @@ export function Reader() {
           <Link to="/world">
             <NotebookPen /> Your world
           </Link>
-          {state.audience !== "young" && (
-            <Link to="/work">
-              Work briefing <ArrowRight />
+          {path === "/sources" ? (
+            <Link to="/ask">
+              Ask Primer <ArrowRight />
+            </Link>
+          ) : (
+            <Link to="/sources">
+              Your sources <ArrowRight />
             </Link>
           )}
         </footer>

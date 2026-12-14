@@ -1,4 +1,4 @@
-import { ArrowRight, Compass } from "lucide-react";
+import { ArrowRight, Compass, NotebookPen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { chooseLesson, type Lesson, type Shelf } from "../../shared/reading";
@@ -15,7 +15,8 @@ type AskProps = {
 };
 export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
   const { search } = useLocation();
-  const note = state.notes.find((n) => n.id === new URLSearchParams(search).get("note"));
+  const noteId = new URLSearchParams(search).get("note");
+  const note = state.notes.find((n) => n.id === noteId);
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,16 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
       active.current = false;
     };
   }, []);
+  if (noteId !== null && (!note || state.audience === "young" || !canResearch || note.text.length < 80))
+    return (
+      <main className="measure">
+        <h1>Passage unavailable</h1>
+        <p>Choose a saved passage of at least 80 characters with research turned on.</p>
+        <Link to="/sources" className="under">
+          Back to your notes
+        </Link>
+      </main>
+    );
   const typed = question.trim();
   const matching = chooseLesson(lessons, typed);
   const publicAllowed = state.audience !== "young" && canResearch;
@@ -134,13 +145,20 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
         {!busy && (
           <div className="center">
             {note ? (
-              <Link to="/world" className="under">
+              <Link to="/sources" className="under">
                 Back to your notes
               </Link>
             ) : (
-              <button className="under" type="button" onClick={surprise}>
-                <Compass /> Surprise me
-              </button>
+              <div className="ask-options">
+                <button className="under" type="button" onClick={surprise}>
+                  <Compass /> Surprise me
+                </button>
+                {!typed && (
+                  <Link to="/sources" className="under">
+                    <NotebookPen /> Bring a source
+                  </Link>
+                )}
+              </div>
             )}
           </div>
         )}

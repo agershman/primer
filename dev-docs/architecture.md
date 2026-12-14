@@ -1,10 +1,10 @@
 # Primer architecture
 
-The browser chooses the reader or Work in `src/frontend/main.tsx`. Work and its heavier dependencies load on demand. Demo mode stays on the Work fixture path. Both real surfaces use the same Hono API and per-request identity.
+`src/frontend/main.tsx` mounts one React reader. `reader/navigation.ts` translates old bookmarks. The Vite build checks every emitted JavaScript chunk, including lazy imports. Browser code belongs in `reader/` with two shared dependencies, `utils/api.ts` and `components/DictationButton.tsx`. The local demo uses this same UI with isolated shelf storage. A browser flag cannot enable it in production.
 
 ## Private reader
 
-`src/worker/personal.ts` handles a single Access-protected hostname. Assets pass through signed identity checks. API requests delegate to `src/worker/index.ts` and its user middleware. Writes require same-origin requests. Incoming shares become editable drafts. See the [private deployment runbook](personal.md).
+`src/worker/personal.ts` handles a single Access-protected hostname. Assets pass through signed identity checks. The Worker mounts `userContext`, health and reader routes directly. The separate development and compatibility entry point in `src/worker/index.ts` also mounts these routes. Writes require same-origin requests. Incoming shares become editable drafts. See the [private deployment runbook](personal.md).
 
 | Layer | Owns | Avoid |
 | --- | --- | --- |
@@ -12,9 +12,18 @@ The browser chooses the reader or Work in `src/frontend/main.tsx`. Work and its 
 | `shared/reading.ts` and `shared/collection.ts` | Calendar arithmetic, ranking, review intervals and published material | React, database or HTTP dependencies |
 | `frontend/reader/` | Views and `useShelf`. A single write queue carries D1 revisions across clicks | Direct network access in components |
 | `worker/routes/reading.ts` | Authentication context, body parsing, response codes, notifications and long response lifetime | Model prompts or SQL |
+| `worker/routes/reader-sources.ts` | Owner permissions, feed changes, connection toggles and estimated monthly usage | Returning credentials or provider configuration |
+| `worker/services/reader-sources.ts` | Publication parsing and bounded previews of configured sources | Model calls and automatic subscription scans |
 | `worker/services/reading.ts` | Budget, daily claim, evidence selection, writing and review | Any public lookup of private notes |
 | `worker/integrations/` | Fixed-host public reference lookup and provider adapters | Model-supplied URLs |
 | `worker/db/reading.ts` | Per-user D1 reads, guarded writes and atomic lesson publication | Choosing content or presentation |
+
+### Bringing in material
+
+1. Opening Following lists publications and services configured on the deployment. Source management is limited to the owner. Public feed URLs must use HTTPS. New accounts have no starter feeds or example teams.
+2. **See excerpts** resolves a stored ID. RSS and Atom requests refuse redirects and stop at seven seconds or one million bytes. Configured providers receive a preview context whose model methods throw. At most six excerpts appear. Display only plain text and validated HTTPS links.
+3. **Use this passage** opens a draft. A saved note can carry the original title and link. A passage lesson stores the selected text and attribution separately. The source link is outside the model prompt. The source can still be wrong and the lesson labels that uncertainty.
+4. The private schedule runs a weekly check for stalled notifications. Following a publication starts no scheduled fetching, generation or analysis.
 
 ### What happens when someone asks a question
 
@@ -26,9 +35,13 @@ The browser chooses the reader or Work in `src/frontend/main.tsx`. Work and its 
 
 ### Persistence and failure cases
 
-The `reading_shelves` row stores preferences, notes, saved IDs and recall history. Revision zero permits only an insert. Later writes compare the stored revision. A 409 stops queued writes and leaves the stale view visible so the reader can copy unsaved edits. The shelf has an 800,000-byte limit. `reading_lessons` stores independent generated records and `reading_requests` prevents repeat spending. A timed-out background run may consume an attempt. Work deletions and learning history are separate.
+The `reading_shelves` row stores preferences, notes, saved IDs and recall history. Revision zero permits only an insert. Later writes compare the stored revision. A 409 stops queued writes and leaves the stale view visible so the reader can copy unsaved edits. The shelf has an 800,000-byte limit. `reading_lessons` stores independent generated records and `reading_requests` prevents repeat spending. A timed-out background run may consume an attempt. Removing a note leaves the saved lesson and its passage intact.
 
 The local edition is selected when Today opens. An unreviewed, relevant lesson wins if available. The reader can skip or manually select a different piece. A return after 21 days tries an unfinished lesson from the last reviewed trail. Reviews start tomorrow for missed answers or in three days for a recalled answer and extend to 60 days.
+
+## Compatibility reference
+
+The rest of this document describes the earlier split deployment, including [historical screens](archive/briefing.md) and the separate briefing backend. The personal Worker excludes that API and its generator. Use the reader map above for product changes.
 
 ## Work briefing stages
 

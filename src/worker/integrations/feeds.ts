@@ -188,6 +188,10 @@ export async function fetchRssFeed(url: string, source: string, limit = 20): Pro
   const res = await fetchWithRetry(url);
   const xml = await res.text();
 
+  return parseFeed(xml, source, limit);
+}
+
+export function parseFeed(xml: string, source: string, limit: number): FeedItem[] {
   // Try RSS 2.0 / RDF first (most common). If we got nothing, fall back
   // to Atom — many indie blogs, Substack, GitHub `releases.atom`,
   // Mastodon, Blogger, etc. ship Atom only.

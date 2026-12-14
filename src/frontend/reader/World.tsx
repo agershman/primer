@@ -1,11 +1,11 @@
-import { ArrowRight, Check, FileText, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Plus } from "lucide-react";
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { nextDay, type Shelf } from "../../shared/reading";
-import { levels, profiles, purposes } from "./preferences";
+import { Link } from "react-router-dom";
+import type { Shelf } from "../../shared/reading";
+import { Art } from "./Illustration";
+import { levels, profiles } from "./preferences";
+import { Usage } from "./Usage";
 import type { Update } from "./useShelf";
-
-type Purpose = Shelf["notes"][number]["purpose"];
 
 export function World({
   state: s,
@@ -13,22 +13,20 @@ export function World({
   today,
   trails,
   canResearch,
+  canManageSources,
 }: {
   state: Shelf;
   update: Update;
   today: string;
   trails: string[];
   canResearch: boolean;
+  canManageSources: boolean;
 }) {
-  const { hash } = useLocation();
-  const navigate = useNavigate();
-  const [text, setText] = useState(() => new URLSearchParams(hash.slice(1)).get("inbox")?.slice(0, 4000) ?? "");
-  const [purpose, setPurpose] = useState<Purpose>("context");
-  const [days, setDays] = useState("0");
   const [interest, setInterest] = useState("");
-  const [message, setMessage] = useState("");
   const choices = [...new Set([...s.interests, ...trails])];
-  const [visible, setVisible] = useState(5);
+  const history = Object.values(s.history);
+  const attempts = history.reduce((sum, item) => sum + item.tries, 0);
+  const due = history.filter((item) => item.due <= today).length;
   function toggle(t: string) {
     if (!t) return;
     update({
@@ -39,130 +37,25 @@ export function World({
   }
   return (
     <main className="measure">
-      <div className="eyebrow">Preferences &amp; sources</div>
+      <div className="eyebrow">Your reading life</div>
       <h1>Your world</h1>
-      <p>Tell Primer what’s on your mind. Interests and notes help pick the next edition.</p>
-      <section>
-        <h2>Notes &amp; links</h2>
-        <small>
-          Paste an idea, a passage or a link. Links aren’t opened automatically. Notes stay private unless you choose to
-          use one for an AI lesson.
-        </small>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!text.trim()) return;
-            update({
-              first: purpose === "reference" ? s.first : false,
-              notes: [
-                {
-                  id: crypto.randomUUID(),
-                  text: text.trim(),
-                  purpose,
-                  added: today,
-                  until: purpose === "reference" || days === "0" ? null : nextDay(today, Number(days) - 1),
-                },
-                ...s.notes,
-              ],
-              edition: null,
-            });
-            setText("");
-            setMessage("Note added.");
-            if (hash) navigate("/world", { replace: true });
-          }}
-        >
-          <textarea
-            rows={4}
-            maxLength={4000}
-            aria-label="Add a note"
-            placeholder="I’m learning how to photograph birds…"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setMessage("");
-            }}
-          />
-          <div className="spread">
-            <label className="under">
-              <FileText /> Import text
-              <input
-                className="sr-only"
-                type="file"
-                accept=".txt,.md,text/plain,text/markdown"
-                onChange={async (e) => {
-                  const file = e.currentTarget.files?.[0];
-                  e.currentTarget.value = "";
-                  if (!file) return;
-                  try {
-                    const t = await file.slice(0, 16000).text();
-                    setText(t.slice(0, 4000));
-                    setMessage(
-                      t.length > 4000
-                        ? "Only the first 4,000 characters are shown. Check before saving."
-                        : "Check the passage before saving.",
-                    );
-                  } catch {
-                    setMessage("Couldn’t read the file. Try pasting the text.");
-                  }
-                }}
-              />
-            </label>
-            <small>{text.length} / 4,000</small>
-          </div>
-          <div className="choice">
-            {purposes.map(([id, label]) => (
-              <button type="button" aria-pressed={purpose === id} onClick={() => setPurpose(id)} key={id}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {purpose !== "reference" && (
-            <label>
-              Use for{" "}
-              <select value={days} onChange={(e) => setDays(e.target.value)}>
-                <option value="0">As long as I keep it</option>
-                <option value="7">A week</option>
-                <option value="30">30 days</option>
-              </select>
-            </label>
-          )}
-          <button type="submit" disabled={!text.trim() || s.notes.length >= 160} className="action">
-            Add note <Plus />
-          </button>
-          <small role="status">{s.notes.length >= 160 ? "Remove a note to add more." : message}</small>
-        </form>
-        {s.notes.slice(0, visible).map((n) => (
-          <div className="note" key={n.id}>
-            <div className="spread">
-              <span className="eyebrow">
-                {purposes.find(([id]) => id === n.purpose)?.[1]}{" "}
-                {n.until && n.purpose !== "reference" ? " · through " + n.until : ""}
-              </span>
-              <button
-                type="button"
-                aria-label="Remove note"
-                onClick={() => {
-                  update({ notes: s.notes.filter((m) => n.id !== m.id), edition: null });
-                  setMessage("Note removed.");
-                }}
-              >
-                <Trash2 />
-              </button>
-            </div>
-            <p>{n.text}</p>
-            {canResearch && s.audience !== "young" && n.text.length >= 80 && (
-              <Link className="under" to={"/ask?note=" + n.id}>
-                Ask about this passage <ArrowRight />
-              </Link>
-            )}
-          </div>
-        ))}
-        {visible < s.notes.length && (
-          <button type="button" onClick={() => setVisible(visible + 5)}>
-            More notes
-          </button>
-        )}
-      </section>
+      <p>Choose what you’d like to learn and how you like to read.</p>
+      <Link className="teaser" to="/sources">
+        <div>
+          <span className="eyebrow">
+            {s.notes.length} {s.notes.length === 1 ? "note" : "notes"}
+          </span>
+          <h2>
+            Your sources <ArrowRight />
+          </h2>
+          <small>
+            {!canManageSources || s.audience === "young"
+              ? "Bring a note or a question."
+              : "Add a passage, import a file or follow a publication."}
+          </small>
+        </div>
+        <Art index={8} />
+      </Link>
       <section>
         <h2>Interests</h2>
         <div className="chips">
@@ -236,19 +129,19 @@ export function World({
           preference, not a parental lock.
         </small>
       </section>
-      {s.audience !== "young" && (
+      {history.length > 0 && (
         <section>
-          <h2>Work sources</h2>
-          <p>Keep the original work briefing separate. Manage your feeds, connected services and budget there.</p>
-          <Link to="/work" className="under">
-            Open Work <ArrowRight />
-          </Link>
-          　
-          <Link to="/admin/sources" className="under">
-            Manage sources
+          <h2>Looking back</h2>
+          <p>
+            You’ve reviewed {history.length} {history.length === 1 ? "lesson" : "lessons"} and practiced recall{" "}
+            {attempts === 1 ? "once" : attempts + " times"}.
+          </p>
+          <Link className="under" to="/review">
+            {due ? `${due} ready for review` : "Your review schedule"} <ArrowRight />
           </Link>
         </section>
       )}
+      {s.audience !== "young" && canResearch && <Usage />}
     </main>
   );
 }

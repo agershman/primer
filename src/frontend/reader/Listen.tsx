@@ -50,6 +50,10 @@ export function Listen({ lesson: l, level }: { lesson: Lesson; level: Shelf["lev
       speech.onerror = fail;
       window.speechSynthesis.speak(speech);
     }
+    if (import.meta.env.DEV && import.meta.env.MODE === "demo") {
+      local();
+      return;
+    }
     audio.onerror = local;
     audio.play().catch(local);
   }

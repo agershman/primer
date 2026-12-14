@@ -1,5 +1,3 @@
-/* The private reader uses a warm paper surface. Keep every rule scoped so the
-   work briefing retains its independent theme and text-size preferences. */
 .edition {
   --paper: #fbfaf6;
   --ink: #201e1d;
@@ -296,7 +294,7 @@
 .edition small svg {
   width: 16px;
 }
-.edition :where(textarea, select, input[type="text"], .question) {
+.edition :where(textarea, select, input[type="text"], input[type="url"], input[type="number"], .question) {
   display: block;
   border: 1px solid #b4aa9b;
   border-radius: 9px;
@@ -570,4 +568,99 @@
   .edition .article .spread {
     font-size: 0.94rem;
   }
+}
+
+.edition .source-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--rule);
+  margin: 20px 0;
+  gap: 24px;
+}
+.edition .source-tabs button {
+  padding: 12px 0;
+  border-bottom: 2px solid transparent;
+}
+.edition .source-tabs [aria-pressed="true"] {
+  border-color: var(--brass);
+}
+.edition .source-intro {
+  display: grid;
+  grid-template-columns: 1fr 30%;
+  align-items: center;
+}
+.edition .source-intro h1 {
+  margin-bottom: 4px;
+}
+.edition .source-intro .plate {
+  max-width: 195px;
+  justify-self: end;
+}
+.edition .credit {
+  margin-top: 14px;
+}
+.edition .credit button {
+  flex-shrink: 0;
+}
+.edition .notebook form > small {
+  display: block;
+  margin: 10px 0 16px;
+}
+.edition .source-actions {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.edition .source-actions button:first-child {
+  color: var(--brass);
+}
+.edition .excerpts {
+  margin: 10px 0;
+  padding: 6px 20px 18px;
+  border-left: 2px solid var(--brass);
+  background: var(--wash);
+}
+.edition .excerpts .note:first-child {
+  border: 0;
+  margin-top: 0;
+}
+.edition .measure h2 svg,
+.edition .measure h3 svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+.edition .usage input {
+  max-width: 10em;
+}
+.edition .usage .spread {
+  justify-content: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.edition .usage .action {
+  margin: 0;
+}
+@media (max-width: 460px) {
+  .edition .source-intro h1 {
+    font-size: 2.12rem;
+  }
+  .edition .source-intro {
+    grid-template-columns: 1fr 26%;
+  }
+  .edition .source-tabs {
+    gap: 18px;
+  }
+}
+
+.edition [hidden] + .add-publication,
+.edition [hidden] + .note {
+  padding-top: 0;
+  border-top: none;
+}
+
+.edition .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 22px;
 }

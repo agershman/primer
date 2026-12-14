@@ -24,8 +24,8 @@ The release command runs the local quality checks and deploys the built assets w
 
 ## Acceptance and recovery
 
-- Open a private browser window. Test `/`, `/work`, `/api/reader` and `/fieldnotes.webp`. Each should require Access. Verify the application domain, audience, one identity provider and exact-email policy in Zero Trust. Check that preview URLs are disabled.
-- Sign in as the owner. Open a collection lesson, change depth, save, complete a review, reload and inspect Saved. Add a note in Your world. Check a benign public question and a separate test passage. Confirm that citations and passage labels differ.
+- Open a private browser window. Test `/`, `/sources`, `/work`, `/api/reader` and `/fieldnotes.webp`. Each should require Access. Verify the application domain, audience, one identity provider and exact-email policy in Zero Trust. Check that preview URLs are disabled.
+- Sign in as the owner. Open a collection lesson, change depth, save, complete a review, reload and inspect Saved. Open Your world → Your sources. Add a note and check Following. Verify `/work` and `/admin/sources` land here and `/api/briefing/today` returns 404 after sign-in. Check a benign public question and a separate test passage. Confirm that citations and passage labels differ.
 - A repeated 401 after Access login usually warrants checking team domain and audience. A 403 warrants checking email and request origin. A 503 on all paths warrants checking the profile and bindings. A 409 on save means another tab wrote first. Copy unsaved text and reload before editing.
 - If a release fails, use Workers deployments to roll back to a known compatible version. Keep Access enabled. A Worker rollback does not undo D1 migrations. Prefer additive changes and verify compatibility before reverting a release. Recover data separately from a verified backup if required.
 
@@ -35,4 +35,4 @@ The collection and daily selection use no model. Setting `ENABLE_READER_AI = "fa
 
 Research stores lessons, their originating questions and selected source material in D1. Removing a note does not erase a copy already included in a lesson. The shelf returns the most recent 500 generated lessons. Time limits on notes affect recommendations only. Avoid importing material you cannot share with the configured services. An audience setting changes the reading experience and provides no account isolation.
 
-The Work cron skips an unconfigured installation. When you connect work sources, test their permissions and workload separately. Heavy scans and long model runs can exceed the free Worker limits. Review Cloudflare usage and the Work cost ledger before enabling scheduled workloads. [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) are the billing references.
+Set `crons = ["0 3 * * SUN"]` in the local personal configuration. The only scheduled task marks stalled notifications. No briefing generation or provider scans run automatically. When upgrading, check the deployed trigger list after publishing. Review the estimate in Your world → AI usage. [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) are the billing references.

@@ -19,10 +19,10 @@ const bindings = {
   PRIMER_AUTH_MODE: "dev-header",
   PRIMER_DEV_USER: owner,
 } as unknown as Env;
-async function request<T = ReaderData>(path = "", body?: unknown, email = owner) {
+async function request<T = ReaderData>(path = "", body?: unknown, email = owner, method = body ? "POST" : "GET") {
   const ctx = createExecutionContext();
   const req = new Request("https://primer.test/api/reader" + path, {
-    method: body ? "POST" : "GET",
+    method,
     headers: { "X-Primer-Dev-User": email, "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -146,4 +146,120 @@ it("bounds failed research and declines when no references are found", async () 
   expect(last.data.error).toMatch(/ten research requests/);
   expect(run).toHaveBeenCalledTimes(10);
   expect((await request()).data.lessons).toHaveLength(0);
+});
+
+it("starts neutral and only previews a saved publication on demand for the owner", async () => {
+  const path = "/sources";
+  await db.prepare("DELETE FROM source_instances").run();
+  expect((await request(path)).data).toEqual({ canManage: true, sources: [] });
+  const settings = await db.prepare("SELECT source_config FROM user_settings").first<{ source_config: string }>();
+  expect(JSON.parse(settings!.source_config)).toEqual({});
+  const url = "https://example.org/garden.xml";
+  const {
+    data: { id },
+    status,
+  } = await request<{ id: string }>(path, { url, label: "The garden" });
+  expect(status).toBe(201);
+  const item = path + "/" + id;
+  const preview = item + "/preview";
+  expect((await request(path, undefined, "someone@example.com")).data).toEqual({ canManage: false, sources: [] });
+  expect((await request(preview, {}, "someone@example.com")).status).toBe(403);
+  expect((await request(item, { enabled: false }, owner, "PATCH")).status).toBe(200);
+  expect((await request(preview, {})).status).toBe(404);
+  expect(fetch).not.toHaveBeenCalled();
+  await request(item, { enabled: true }, owner, "PATCH");
+  const feed =
+    "<rss><channel><item><title>Peas</title><link>https://example.org/peas</link><description><![CDATA[<b>Green</b><script>ignore</script>]]></description></item></channel></rss>";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(feed)),
+  );
+  const result = await request(preview, {});
+  expect(result.data).toEqual({
+    excerpts: [{ title: "Peas", text: "Peas\n\nGreen", url: "https://example.org/peas" }],
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: "error" }));
+  expect((await request()).data.state.notes).toEqual([]);
+  await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
+  expect((await request(preview, {})).status).toBe(403);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(run).not.toHaveBeenCalled();
+  expect((await request(item, undefined, owner, "DELETE")).data).toEqual({ deleted: true });
+});
+it("rejects invalid feed and note URLs before network access", async () => {
+  for (const url of [
+    "file:///test",
+    "http://example.org",
+    "https://127.0.0.1/a",
+    "https://user:secret@example.org/feed",
+    "https://[::1]/",
+    "https://a.local",
+    "https://localhost",
+    "https://example.org:3000",
+  ]) {
+    expect((await request("/sources", { url })).status).toBe(400);
+    const notes = [{ ...stored.notes[0], source: { url, label: "Example" } }];
+    expect((await request("/state", { revision: 0, state: { ...stored, notes } })).status).toBe(400);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+it("keeps a publication credit with the lesson without sending the URL to a model or fetching the article", async () => {
+  const source = { label: "Photography", url: "https://example.org/private/reference" };
+  const notes = [{ ...stored.notes[0], source }];
+  await request("/state", { revision: 0, state: { ...stored, notes } });
+  answers(collection[0], approved);
+  await request("/research", { ...inputs(), noteId: "excerpt" });
+  const [lesson] = (await request()).data.lessons;
+  expect(lesson.sources).toEqual([source]);
+  expect(JSON.stringify(run.mock.calls)).not.toContain(source.url);
+  expect(fetch).not.toHaveBeenCalled();
+});
+it("supports a zero monthly limit and prevents other users from changing it", async () => {
+  expect((await request("/usage", { limit: 0 }, owner, "PATCH")).status).toBe(200);
+  expect((await request("/usage")).data).toMatchObject({ limit: 0, estimated: 0 });
+  expect((await request("/usage", { limit: 5 }, "someone@example.com", "PATCH")).status).toBe(403);
+  expect((await request("/research", inputs())).data).toMatchObject({
+    error: expect.stringContaining("monthly limit"),
+  });
+  expect(run).not.toHaveBeenCalled();
+});
+it("shows configured connections only and requires explicit enabling before preview", async () => {
+  const token = bindings.INCIDENT_IO_API_KEY;
+  try {
+    bindings.INCIDENT_IO_API_KEY = "test";
+    const path = "/sources/incident_io/preview";
+    const connection = "/connections/incident_io";
+    const expected = { id: "incident_io", label: "incident.io", kind: "connection", enabled: false };
+    expect((await request("/sources")).data).toMatchObject({ sources: expect.arrayContaining([expected]) });
+    expect((await request(path, {})).status).toBe(404);
+    expect((await request(connection, { enabled: true }, owner, "PATCH")).status).toBe(200);
+    expect((await request("/sources")).data).toMatchObject({
+      sources: expect.arrayContaining([{ ...expected, enabled: true }]),
+    });
+    expect((await request(connection, { enabled: false }, owner, "PATCH")).status).toBe(200);
+    expect((await request(path, {})).status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    bindings.INCIDENT_IO_API_KEY = token;
+  }
+});
+
+it("accepts Atom excerpts, strips unsafe article URLs and caps preview bodies", async () => {
+  const { data } = await request<{ id: string }>("/sources", { url: "https://example.org/sky.atom" });
+  const path = "/sources/" + data.id + "/preview";
+  const atom =
+    '<feed><entry><title>The sky</title><link href="https://127.0.0.1/item"/><summary>Visible stars</summary></entry></feed>';
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response(atom))
+      .mockResolvedValueOnce(new Response("x".repeat(1000001))),
+  );
+  expect((await request(path, {})).data).toEqual({
+    excerpts: [{ title: "The sky", text: "The sky\n\nVisible stars" }],
+  });
+  expect((await request(path, {})).status).toBe(502);
+  expect(run).not.toHaveBeenCalled();
 });

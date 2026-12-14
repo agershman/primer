@@ -1,8 +1,21 @@
 // One protected hostname covers the API, HTML, images, scripts and share target.
 // The Worker rechecks the signed identity even if a second route is added later.
-import worker from "./index.js";
+import { Hono } from "hono";
+import { reapStuckNotifications } from "./db/notifications-queries.js";
 import { AuthError, createAuthProvider } from "./middleware/auth/index.js";
+import { userContext } from "./middleware/user-context.js";
+import { readerSourcesRoutes } from "./routes/reader-sources.js";
+import { readingRoutes } from "./routes/reading.js";
+import { systemHealthRoutes } from "./routes/system/health.js";
 import type { Env } from "./types.js";
+
+// Mount only reader endpoints. The compatibility API and briefing pipeline
+// stay outside the personal Worker, even if new routes are added to index.ts.
+const worker = new Hono();
+worker.use("/api/*", userContext);
+worker.route("/api", systemHealthRoutes);
+worker.route("/api", readingRoutes);
+worker.route("/api", readerSourcesRoutes);
 
 export async function personalFetch(request: Request, env: Env, ctx: ExecutionContext) {
   const url = new URL(request.url);
@@ -47,7 +60,7 @@ export async function personalFetch(request: Request, env: Env, ctx: ExecutionCo
     ]
       .join("\n")
       .slice(0, 4000);
-    return Response.redirect(url.origin + "/world#inbox=" + encodeURIComponent(contents), 303);
+    return Response.redirect(url.origin + "/sources#inbox=" + encodeURIComponent(contents), 303);
   }
   const resp = await env.ASSETS.fetch(request);
   const headers = new Headers(resp.headers);
@@ -59,20 +72,10 @@ export async function personalFetch(request: Request, env: Env, ctx: ExecutionCo
 }
 export default {
   fetch: personalFetch,
-  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-    // A personal reader should never trigger the work pipeline until a source is configured.
-    if (
-      event.cron === "0 5 * * *" &&
-      !env.ANTHROPIC_API_KEY &&
-      !env.OPENAI_API_KEY &&
-      !env.GITHUB_TOKEN &&
-      !env.SLACK_TOKEN &&
-      !env.LINEAR_API_KEY &&
-      !env.INCIDENT_IO_API_KEY
-    ) {
-      const feeds = await env.DB.prepare("SELECT 1 FROM source_instances LIMIT 1").first();
-      if (!feeds) return;
-    }
-    return worker.scheduled(event, env, ctx);
+  async scheduled(event: ScheduledEvent, env: Env) {
+    // Reading a feed is always explicit. Only the weekly cleanup runs unattended.
+    if (event.cron !== "0 3 * * SUN") return;
+    const users = await env.DB.prepare("SELECT id FROM users").all<{ id: string }>();
+    for (const { id } of users.results) await reapStuckNotifications(env.DB, id);
   },
 };

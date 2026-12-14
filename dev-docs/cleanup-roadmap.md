@@ -10,7 +10,12 @@ The CI lint command enforces a per-file and per-rule warning baseline. Run `bun 
 
 See **Completed** below.
 
-## 3. Extract sub-components from large React files
+## 3. Keep the retired frontend isolated
+
+Build all new screens inside `src/frontend/reader/`. The Vite build checks this boundary. The old components listed below are historical and have no runtime consumers in the reader. Retire the corresponding source contracts with the old files when the split deployment no longer needs them.
+
+<details>
+<summary>Previous frontend audit</summary>
 
 **Status:** partial · **Effort remaining:** 2–4 h · **Blast radius:** medium
 
@@ -31,6 +36,8 @@ Source-text contract tests pin many of these. Extracting requires updating each 
 ### Where to start
 
 Continue with `Header.tsx` — extract the mobile menu and avatar menu. Both are self-contained sub-trees with their own state management.
+
+</details>
 
 ## 4. Continue splitting `tests/unit/session-features.test.ts`
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSourceLink } from "./reader-sources.js";
 
 const key = z.string().regex(/^[a-z0-9-]{1,80}$/);
 const day = z.iso.date();
@@ -20,6 +21,7 @@ export const shelfSchema = z.object({
         id: key,
         text: z.string().trim().min(1).max(4000),
         purpose: z.enum(["context", "reference", "later"]),
+        source: z.object({ label: z.string().trim().min(1).max(200), url: z.string().refine(isSourceLink) }).optional(),
         added: day,
         until: day.nullable(),
       }),
@@ -65,4 +67,10 @@ export type Lesson = z.infer<typeof lessonText> & {
   origin?: string;
   date?: string;
 };
-export type ReaderData = { state: Shelf; revision: number; lessons: Lesson[]; canResearch: boolean };
+export type ReaderData = {
+  state: Shelf;
+  revision: number;
+  lessons: Lesson[];
+  canResearch: boolean;
+  canManageSources: boolean;
+};

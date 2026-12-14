@@ -1,6 +1,8 @@
 # Working on Primer
 
-Start with [the architecture map](dev-docs/architecture.md) and run the smallest relevant test before editing. The repository supports an illustrated reader and an optional work briefing. They share authentication, D1, audio and the usage ledger. Their source material stays separate.
+Start with [the architecture map](dev-docs/architecture.md) and run the smallest relevant test before editing. The reader is Primer’s only browser application. Begin at `src/frontend/main.tsx` and work in `src/frontend/reader/`. Retired routes are mapped in `navigation.ts`. Production builds reject code from the old shell, pages, help registry and demo. Keep any feature worth carrying forward inside the reader.
+
+The private Worker mounts the reader and health endpoints directly. `src/worker/index.ts` also serves the compatibility API for split deployments. Older screens, source contracts and help files document that system and remain outside the shipped app. Never route a reader into them. The shared provider registry is still active.
 
 ## Find the owner of a change
 
@@ -10,7 +12,8 @@ Start with [the architecture map](dev-docs/architecture.md) and run the smallest
 | Change review dates or recommendations | Pure functions in `src/shared/reading.ts` | Calendar, skipped, expired and reference-only cases |
 | Reader UI | `src/frontend/reader/`. Keep the shell thin. Use `useShelf` for queued writes | `tests/e2e/reader.spec.ts` on narrow and wide viewports |
 | Reader API | `routes/reading.ts` for HTTP, `services/reading.ts` for inference, `db/reading.ts` for scoped SQL, `integrations/wikipedia.ts` for public evidence | `tests/integration/reader.test.ts` |
-| Work briefing | `src/worker/services/briefing-generator.ts` controls order and final state. Edit the stage in its sibling directory | `tests/integration/briefing-roundtrip.test.ts` and stage-specific contracts |
+| Sources and usage | `reader/Sources.tsx`, `reader/Following.tsx`, `routes/reader-sources.ts`, `services/reader-sources.ts` and `shared/reader-sources.ts` | `tests/integration/reader.test.ts` and `tests/e2e/onboarding-and-toggles.spec.ts` |
+| Compatibility API only | `src/worker/services/briefing-generator.ts` controls order and final state. Edit the stage in its sibling directory | `tests/integration/briefing-roundtrip.test.ts` and stage-specific contracts |
 | Deploy or change identity | `src/worker/personal.ts` and [private Worker](dev-docs/personal.md), or [separate Pages and API](dev-docs/deploying.md) | Auth tests, signed-out asset check, intended account and hostname |
 
 ## Before finishing
@@ -61,15 +64,8 @@ These are not stylistic preferences — they are contract-level rules with CI ch
 
 - **Use `apiGet` / `apiPost` / `apiPatch` / `apiDelete` from `src/frontend/utils/api.ts`. NEVER call `fetch("/api/...")` directly.** The helpers attach `X-Client-Timezone` (read by the worker's user-context middleware) and apply uniform 503 retry semantics. Pinned by [`tests/unit/api-helper-usage.test.ts`](tests/unit/api-helper-usage.test.ts) — bypass and CI fails. The two allowed exceptions (`utils/api.ts` itself and `useChat.ts` for SSE) are listed there.
 
-- **Use design tokens, not raw Tailwind palette classes.** `bg-bg`, `text-text-primary`, `bg-positive`, `text-negative`, `bg-accent` — never `bg-zinc-*`, `text-emerald-*`, `bg-blue-*`, etc. Pinned by [`tests/unit/design-tokens.test.ts`](tests/unit/design-tokens.test.ts). The token catalog lives in [`src/frontend/styles/tokens.css`](src/frontend/styles/tokens.css). Common mappings:
-  - `bg-zinc-900` → `bg-bg-warm` or `bg-surface`
-  - `text-zinc-500` → `text-text-dim`
-  - `text-emerald-*` → `text-positive`
-  - `bg-emerald-*` → `bg-positive` or `bg-positive-dim`
-  - `text-red-*` → `text-negative`
-  - `bg-blue-*` → `bg-accent` or `bg-accent-dim`
-
-- **Wire DOM events through `src/frontend/lib/events.ts`** (typed bus). Existing `window.dispatchEvent(new CustomEvent("primer:..."))` calls keep working — the bus emits bit-identical event names — but new code should use `dispatchPrimerEvent` / `onPrimerEvent` for type safety.
+- Use the design tokens in `reader/base.css` and `reader/reader.css`. Scope view rules to `.edition` and avoid raw Tailwind palette classes. Keep UI state inside React and persistent state in `useShelf`. Run the Vite production build to check the import boundary.
+- A publication or connection preview is an explicit request. Pass plain text to a draft and let the reader choose what to keep. Never send preview data to a model, fetch arbitrary links from notes or prefill workplace-specific defaults.
 
 ### Backend
 
@@ -81,7 +77,7 @@ These are not stylistic preferences — they are contract-level rules with CI ch
 
 ### Tests
 
-- **Source-text contract tests are the primary style** — see [ADR 0002](dev-docs/adrs/0002-source-text-contract-tests.md). When you add a new pattern (a contract surface, a registered hook, a documented invariant), pin it with a regex test that fails when someone forgets to follow the pattern. The bug-narrative comment at the top of each test is required, not optional — it tells future readers what the test exists to prevent.
+- **Use behavior tests for the reader. Keep source contracts for compatibility wiring** — see [ADR 0002](dev-docs/adrs/0002-source-text-contract-tests.md). When you add a new pattern (a contract surface, a registered hook, a documented invariant), pin it with a regex test that fails when someone forgets to follow the pattern. The bug-narrative comment at the top of each test is required, not optional — it tells future readers what the test exists to prevent.
 
 - **Run `bun run vitest run` after every meaningful change.** Most regressions surface there before manual testing.
 

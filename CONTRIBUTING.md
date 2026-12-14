@@ -29,14 +29,14 @@ bun run db:reader
 bun run dev:reader
 ```
 
-Open [the reader](http://localhost:5180) or [Work](http://localhost:5180/work). The local config uses a development identity. Keep it on loopback. For a populated work demo run `bun run demo`. To connect real providers see [Work setup](src/frontend/help/getting-started/setup.md). Keep credentials out of the repo.
+Open [the reader](http://localhost:5180). The local config uses a development identity. Keep it on loopback. For a browser-only demo run `bun run demo`. Keep credentials out of the repo.
 
 `bun run verify` runs the CI checks and build. `bun run lint:details` explains existing warnings. A warning in a new file or an increase in a file’s count for a rule fails lint. When resolving an existing issue, reduce the matching entry in `scripts/lint-baseline.json`. For UI changes run `bun run test:e2e:install` once and `bun run test:e2e` after editing.
 
 ## Development loop
 
 ```bash
-bun run dev          # worker + frontend in parallel
+bun run dev:reader   # local Worker and frontend
 bun run typecheck    # tsc --noEmit
 bun run lint         # biome check src/
 bun run lint:fix     # biome check --write src/
@@ -53,34 +53,9 @@ When in doubt: read the canonical script list in [`package.json`](package.json) 
 
 ## Project structure
 
-See [the reader and briefing maps](dev-docs/architecture.md). The tree below describes the original work features.
+Follow [the reader map](dev-docs/architecture.md) for active code paths. Put new views under `src/frontend/reader/`. The Vite configuration enforces the reader import boundary. Extend `navigation.ts` when preserving a bookmark. Add reader endpoints to the appropriate route group in `src/worker/routes/` and keep private queries in `src/worker/db/`. The production entry point is `src/worker/personal.ts`.
 
-```text
-src/
-├── frontend/                  React + Vite SPA
-│   ├── components/            Reusable UI
-│   ├── hooks/                 useChat, useSettings, useCurrentUser, …
-│   ├── lib/                   helpRegistry, etc.
-│   ├── pages/                 Route components
-│   └── help/                  Markdown help articles (frontmatter-tagged)
-└── worker/                    Cloudflare Worker (Hono)
-    ├── config/                Constants, models catalog, pricing
-    ├── integrations/          Adapter seams: llm/, tts/, plus per-provider clients
-    ├── middleware/            auth, user-context, require-admin
-    ├── routes/                Hono route handlers
-    ├── services/              Business logic (generators, scorers, filters)
-    ├── sources/               Source providers (linear, slack, github, feeds, …)
-    └── db/                    D1 query helpers
-migrations/                    Numbered D1 SQL migrations (NNNN_description.sql)
-tests/unit/                    Vitest unit tests
-dev-docs/                      Architecture diagram + ADRs for non-obvious decisions
-.cursor/skills/                Task-specific guides (source-providers, add-llm-adapter, …)
-.github/workflows/             CI checks only
-```
-
-For the deeper architecture tour, start with [`dev-docs/architecture.md`](dev-docs/architecture.md) — it has the system shape, the briefing pipeline diagram, and pointers to the three registry-pattern extension points. For non-obvious design decisions ("why a custom event bus?", "why source-text contract tests?"), see [`dev-docs/adrs/`](dev-docs/adrs/).
-
-Per-task guides live in [`.cursor/skills/`](.cursor/skills/) — agent-friendly task playbooks that work for human contributors too. The user-facing dev guide at [`src/frontend/help/developers/extending-primer.md`](src/frontend/help/developers/extending-primer.md) is the in-app version of the same material.
+For existing split deployments see the [original setup guide](src/frontend/help/getting-started/setup.md). The split Worker in `src/worker/index.ts` retains the earlier API. The old React shell, pages, hooks, demo data and help registry remain for compatibility tests and historical reference. They are excluded from the production browser bundle. Treat references to these screens in older guides as historical. For new product behavior update [the reader guide](dev-docs/usage.md).
 
 ## Before you add X — read Y
 
@@ -147,7 +122,7 @@ Never edit a previously-shipped migration. If you need to fix a mistake, ship a 
 
 ## Help docs and personas
 
-Help docs live under `src/frontend/help/<category>/<slug>.md` and are auto-discovered by the help registry (`src/frontend/lib/helpRegistry.ts`) via Vite's `import.meta.glob`. Frontmatter shape:
+Archived help docs live under `src/frontend/help/<category>/<slug>.md` and are auto-discovered by the help registry (`src/frontend/lib/helpRegistry.ts`) via Vite's `import.meta.glob`. Frontmatter shape:
 
 ```yaml
 ---
@@ -214,7 +189,7 @@ PR titles must pass **commitlint** (the conventional-commits format — `feat:`,
 echo "$PR_TITLE" | bun x commitlint --verbose
 ```
 
-CI runs `lint → typecheck → vitest → vite build` on every push. PRs that pass CI are guaranteed to pass the deploy gate after merge (the deploy workflow re-runs the same checks before deploying).
+CI runs `lint → typecheck → vitest → vite build` on every push. Publish the private Worker separately using [the release steps](dev-docs/personal.md).
 
 ### PR checklist
 

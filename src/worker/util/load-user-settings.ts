@@ -1,5 +1,5 @@
 import { isSourceId, type SourceId } from "../../shared/sources.js";
-import { DEFAULT_SIGNAL_SURFACE_MAP } from "../config/signal-surfaces.js";
+import { sourcePreferences } from "../config/signal-surfaces.js";
 import type { UserSettings } from "../types.js";
 
 /**
@@ -70,7 +70,7 @@ export async function loadUserSettingsFromDb(db: D1Database, userId: string): Pr
     relevanceThreshold: row.relevance_threshold ?? undefined,
     nearMissFloor: row.near_miss_floor ?? undefined,
     retentionDays: row.retention_days ?? undefined,
-    signalSurfaceMap: row.source_config ? JSON.parse(row.source_config) : DEFAULT_SIGNAL_SURFACE_MAP,
+    signalSurfaceMap: sourcePreferences(row.source_config),
     filterPrompt: row.filter_prompt ?? null,
     sourceFilterOverrides,
     enabledSourceIds,

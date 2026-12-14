@@ -1,7 +1,7 @@
 import { createMiddleware } from "hono/factory";
 import { nanoid } from "nanoid";
 import { isSourceId, type SourceId } from "../../shared/sources.js";
-import { DEFAULT_SIGNAL_SURFACE_MAP } from "../config/signal-surfaces.js";
+import { DEFAULT_SIGNAL_SURFACE_MAP, sourcePreferences } from "../config/signal-surfaces.js";
 import type { Env, UserContext, UserSettings } from "../types.js";
 import { resolveRequestTimezone } from "../util/time.js";
 import { type AuthContext, AuthError, createAuthProvider } from "./auth/index.js";
@@ -159,7 +159,7 @@ export const userContext = createMiddleware<{
     relevanceThreshold: settingsRow?.relevance_threshold ?? 0.4,
     nearMissFloor: settingsRow?.near_miss_floor ?? 0.25,
     retentionDays: settingsRow?.retention_days ?? 365,
-    signalSurfaceMap: settingsRow?.source_config ? JSON.parse(settingsRow.source_config) : DEFAULT_SIGNAL_SURFACE_MAP,
+    signalSurfaceMap: sourcePreferences(settingsRow?.source_config),
     filterPrompt: settingsRow?.filter_prompt ?? null,
     sourceFilterOverrides,
     enabledSourceIds,

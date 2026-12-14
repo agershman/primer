@@ -54,7 +54,7 @@ export function Saved({ saved }: { saved: Lesson[] }) {
           </Link>
         </>
       )}
-      <Link className="under" to="/world">
+      <Link className="under" to="/sources">
         Your notes and links
       </Link>
     </main>

@@ -16,27 +16,10 @@
 
 const API_BASE = "/api";
 
-/**
- * Demo mode interception. When active, apiGet returns static fixtures
- * instead of hitting the real backend. Reads directly from localStorage
- * (same source of truth as DemoModeProvider) so it works outside of
- * React component context.
- */
-function isDemoModeActive(): boolean {
-  try {
-    return localStorage.getItem("primer:demo-mode") === "1";
-  } catch {
-    return false;
-  }
-}
-
-let demoResolver: ((method: string, path: string) => unknown | null) | null = null;
-
-async function loadDemoResolver() {
-  if (demoResolver) return demoResolver;
-  const mod = await import("../demo/index.js");
-  demoResolver = mod.resolveDemoResponse;
-  return demoResolver;
+// No browser flag can select the demo in a deployed build.
+const localDemo = import.meta.env.DEV && import.meta.env.MODE === "demo";
+async function preview<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return (await import("../reader/demo")).demoRequest(method, path, body) as T;
 }
 
 /**
@@ -97,13 +80,7 @@ function resolvePath(path: string): string {
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  if (isDemoModeActive()) {
-    const resolve = await loadDemoResolver();
-    const data = resolve("GET", path);
-    if (data !== null) return data as T;
-    return {} as T;
-  }
-
+  if (localDemo) return preview<T>("GET", path);
   const maxRetries = 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -125,13 +102,7 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  if (isDemoModeActive()) {
-    const resolve = await loadDemoResolver();
-    const data = resolve("POST", path);
-    if (data !== null) return data as T;
-    return { ok: true } as T;
-  }
-
+  if (localDemo) return preview<T>("POST", path, body);
   const maxRetries = 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const res = await fetch(resolvePath(path), {
@@ -153,7 +124,7 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export async function apiPut<T>(path: string, body: unknown): Promise<T> {
-  if (isDemoModeActive()) return { ok: true } as T;
+  if (localDemo) return preview<T>("PUT", path, body);
   const res = await fetch(resolvePath(path), {
     method: "PUT",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -167,7 +138,7 @@ export async function apiPut<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  if (isDemoModeActive()) return { ok: true } as T;
+  if (localDemo) return preview<T>("PATCH", path, body);
   const res = await fetch(resolvePath(path), {
     method: "PATCH",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -181,7 +152,7 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiDelete<T = void>(path: string): Promise<T> {
-  if (isDemoModeActive()) return { ok: true } as unknown as T;
+  if (localDemo) return preview<T>("DELETE", path);
   const res = await fetch(resolvePath(path), {
     method: "DELETE",
     headers: authHeaders(),

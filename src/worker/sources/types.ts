@@ -59,6 +59,8 @@ export interface SourceContext {
 
 export interface SourceFetchContext extends SourceContext {
   llm: LLMClient;
+  /** Return excerpts without model processing. */
+  previewOnly?: boolean;
   /** For multi-instance providers, the DB row being fetched. */
   instanceRow?: SourceInstanceRow;
 }

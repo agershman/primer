@@ -1413,14 +1413,18 @@ describe("help docs reflect this session's features", () => {
     expect(firstBriefing).toMatch(/already generated against your.*previous.*focus/i);
   });
 
-  it("README + dev-docs/usage.md mention waterfall analytics + chat TTS + history navigation", async () => {
-    // Same rationale as the README + usage union test above: the
-    // README split (Apr 2026) moved per-feature behaviour into
-    // `dev-docs/usage.md`. These features must still be discoverable
-    // somewhere in the project's first-class docs.
-    const readme = await read("README.md");
-    const usage = await read("dev-docs/usage.md");
-    const combined = `${readme}\n${usage}`;
+  it("documents the reader’s selection, attribution and usage controls", async () => {
+    const guide = await read("dev-docs/usage.md");
+    const labels = [
+      "Your sources", "Bring a source", "Follow", "See excerpts", "Use this passage",
+      "How do we know?", "Young reader", "Review", "monthly limit",
+    ];
+    for (const label of labels) expect(guide).toContain(label);
+    expect(guide).not.toMatch(/Open Work|Work sources|\/admin\/sources|work briefing/i);
+  });
+
+  it("retains the earlier analytics, chat and history reference for compatibility", async () => {
+    const combined = await read("dev-docs/archive/briefing.md");
     expect(combined).toMatch(/trace.?waterfall/i);
     expect(combined).toMatch(/chat repl(y|ies)/i);
     expect(combined).toMatch(/scroll.?timeline scrubber|right edge/i);
@@ -1473,17 +1477,8 @@ describe("help docs reflect this session's features", () => {
     }
   });
 
-  it("README + dev-docs/usage.md document every feature the user can directly interact with from this session", async () => {
-    // The README split (Apr 2026) moved per-feature behaviour from the
-    // README into `dev-docs/usage.md` to keep the README focused on
-    // setup + deployment. This test still pins documentation
-    // completeness across the two files combined — the user-facing
-    // features below must be discoverable by anyone who opens either
-    // doc on GitHub. Update the union if a feature genuinely moves to
-    // a third doc.
-    const readme = await read("README.md");
-    const usage = await read("dev-docs/usage.md");
-    const combined = `${readme}\n${usage}`;
+  it("retains the archived notification, feed and model settings reference", async () => {
+    const combined = await read("dev-docs/archive/briefing.md");
     // Notifications + bell.
     expect(combined).toMatch(/notification/i);
     expect(combined).toMatch(/bell/i);
