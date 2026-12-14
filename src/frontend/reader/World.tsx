@@ -62,24 +62,20 @@ export function World({
             Your sources <ArrowRight />
           </h2>
           <small>
-            {!canManageSources || s.audience === "young"
-              ? "Bring a note or a question."
-              : "Bring a link, photo or file, or connect a service."}
+            {!canManageSources ? "Bring a note or a question." : "Bring a link, photo or file, or connect a service."}
           </small>
         </div>
         <Art index={8} />
       </Link>
       <section>
         <h2 id="interests">Interests</h2>
-        {s.audience !== "young" && (
-          <p>
-            See a suggested question on{" "}
-            <Link className="under" to="/">
-              Today
-            </Link>{" "}
-            as soon as you add an interest. Choose Create lesson to research it.
-          </p>
-        )}
+        <p>
+          See a suggested question on{" "}
+          <Link className="under" to="/">
+            Today
+          </Link>{" "}
+          as soon as you add an interest. Choose Create lesson to research it.
+        </p>
         <div className="chips">
           {choices.map((t) => (
             <button
@@ -120,7 +116,7 @@ export function World({
           </button>
         )}
       </section>
-      {morning && canManageSources && s.audience !== "young" && (
+      {morning && canManageSources && (
         <Morning
           {...morning}
           state={s}
@@ -131,43 +127,6 @@ export function World({
       )}
       <section>
         <h2>Reading preferences</h2>
-        {s.audience !== "young" && (
-          <>
-            <p>How well do you know each subject? Leave it on Automatic to adapt as you review lessons.</p>
-            {s.interests.map((topic) => (
-              <label className="familiarity" key={topic}>
-                {topic}
-                <select
-                  value={s.familiarity?.find((f) => f.topic === topic)?.level ?? ""}
-                  onChange={(e) => {
-                    const level = e.currentTarget.value;
-                    const keep = (s.familiarity ?? []).filter((f) => f.topic !== topic);
-                    if (level === "new" || level === "familiar" || level === "experienced") keep.push({ topic, level });
-                    update({ familiarity: keep.slice(-100) });
-                  }}
-                >
-                  <option value="">Automatic</option>
-                  <option value="new">New to this</option>
-                  <option value="familiar">I know the basics</option>
-                  <option value="experienced">Experienced</option>
-                </select>
-              </label>
-            ))}
-          </>
-        )}
-        {s.audience === "young" && (
-          <>
-            {" "}
-            <p>Starting level for the illustrated collection</p>
-            <div className="choice">
-              {levels.map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={s.level === id} onClick={() => update({ level: id })}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
         <label>
           Audience{" "}
           <select
@@ -177,7 +136,6 @@ export function World({
               const audience = e.target.value as Shelf["audience"];
               update({
                 audience,
-                morning: audience === "young" ? "off" : s.morning,
                 level: audience === "young" ? "simple" : s.level,
                 edition: null,
               });
@@ -191,19 +149,49 @@ export function World({
           </select>
         </label>
         <small>
-          {s.audience === "young"
-            ? "Young reader hides personal lessons and turns off AI lesson creation and morning lessons. Your interests stay saved."
-            : "Young reader uses simpler text, hides personal lessons and turns off AI lesson creation and morning lessons."}{" "}
-          Anyone with access can change this preference.
+          Audience changes how Primer writes new lessons and deep dives. Young reader uses shorter sentences and
+          explains new words with examples. Your saved lessons and sources stay available to everyone using this
+          account.
         </small>
+
+        <p>How well do you know each subject? Leave it on Automatic to adapt as you review lessons.</p>
+        {s.interests.map((topic) => (
+          <label className="familiarity" key={topic}>
+            {topic}
+            <select
+              value={s.familiarity?.find((f) => f.topic === topic)?.level ?? ""}
+              onChange={(e) => {
+                const level = e.currentTarget.value;
+                const keep = (s.familiarity ?? []).filter((f) => f.topic !== topic);
+                if (level === "new" || level === "familiar" || level === "experienced") keep.push({ topic, level });
+                update({ familiarity: keep.slice(-100) });
+              }}
+            >
+              <option value="">Automatic</option>
+              <option value="new">New to this</option>
+              <option value="familiar">I know the basics</option>
+              <option value="experienced">Experienced</option>
+            </select>
+          </label>
+        ))}
+        {s.audience === "young" && (
+          <>
+            <p>Starting level for sample lessons</p>
+            <div className="choice">
+              {levels.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={s.level === id} onClick={() => update({ level: id })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </section>
-      {s.audience !== "young" && (
-        <p>
-          <Link className="under" to="/">
-            Back to Today <ArrowRight />
-          </Link>
-        </p>
-      )}
+      <p>
+        <Link className="under" to="/">
+          Back to Today <ArrowRight />
+        </Link>
+      </p>
       {history.length > 0 && (
         <section>
           <h2>Looking back</h2>
@@ -216,7 +204,7 @@ export function World({
           </Link>
         </section>
       )}
-      {canResearch && (s.audience !== "young" || canManageSources) && <Usage key={usageRevision} onPaused={onPaused} />}
+      {canResearch && <Usage key={usageRevision} onPaused={onPaused} />}
     </main>
   );
 }

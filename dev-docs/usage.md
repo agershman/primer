@@ -16,7 +16,7 @@ Open **Today** after choosing interests in **Your world** or adding a source. **
 
 **Your world → Morning lesson** starts at **Only when I ask**. On the personal deployment, you can allow one attempt each day at 10:00 UTC. **Daily from public interests** rotates through your interests. Keep personal information out of that list. **Daily from interests and daily sources** first considers a fresh excerpt from a source marked **Keep me up to date**. It falls back to a public interest if no new usable excerpt is available. Saved notes are excluded.
 
-A morning request shares the daily and monthly limits with manual research. A failed source check or a quota stop can leave you without a new lesson. Primer skips duplicate requests, empty selections and Young reader. Switch to **Only when I ask** to stop scheduled lessons, or **Pause cloud AI** to stop all new inference. A completed lesson appears on Today and in Trails.
+A morning request shares the daily and monthly limits with manual research. A failed source check or a quota stop can leave you without a new lesson. Primer skips duplicate requests and empty selections. Switch to **Only when I ask** to stop scheduled lessons, or **Pause cloud AI** to stop all new inference. A completed lesson appears on Today and in Trails.
 
 ### Run once and clear test lessons
 
@@ -71,7 +71,9 @@ Open **How do we know?** to inspect the passage, original link when available, o
 
 ## Make it yours
 
-Open **Your world** to choose an audience and a starting familiarity for each interest. **Automatic** uses your recall ratings. Audience guides vocabulary. The optional **Young reader** preference starts with simpler text, hides personal lessons and disables AI lesson creation. Open **Browse sample lessons** to explore the edited collection. To resume personalized lessons, choose **Reading preferences → Audience**, then return to **Today**. Morning lessons stay off until you turn them on again. It shares the same account and anyone with access can change it.
+Open **Your world** to choose an audience and a starting familiarity for each interest. **Automatic** uses your recall ratings. **Young reader** uses simpler words, shorter sentences and concrete examples. A reader who knows a subject well can still explore it in depth. The same setting applies when you ask a question, choose an interest or passage, request a morning lesson or select **Go deeper**.
+
+Changing the audience affects new writing. It never rewrites a saved lesson, changes your morning schedule or runs AI by itself. Everyone signed in to the same account can see the same lessons and sources. To try an illustrated example, choose **Trails → Browse sample lessons**.
 
 Bookmark a lesson to find it in **Saved**. At the end, try the recall question before revealing the answer. Choose **Try tomorrow** or **I remembered**. **Review** shows what’s due. **Your world** includes your review progress and, when research is available, the monthly usage estimate.
 

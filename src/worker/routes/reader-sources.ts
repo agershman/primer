@@ -6,7 +6,7 @@ import { parseBody } from "../../shared/schemas.js";
 import { services } from "../../shared/source-catalog.js";
 import { readerMonthlyMaximum, readerUsage, reserveReaderCall, setReaderPause } from "../db/reader-budget.js";
 import { addAccount, changeAccount, claimImport, removeWatch, watch } from "../db/reader-sources.js";
-import { readShelf, saveReadingLimit, setConnection } from "../db/reading.js";
+import { saveReadingLimit, setConnection } from "../db/reading.js";
 import { createSourceInstance, deleteSourceInstance, updateSourceInstance } from "../db/source-instance-queries.js";
 import { accountExcerpts } from "../integrations/reader-accounts.js";
 import { requireAdmin } from "../middleware/require-admin.js";
@@ -86,8 +86,6 @@ readerSourcesRoutes.delete("/reader/sources/:id", requireAdmin, async (c) => {
 
 readerSourcesRoutes.post("/reader/sources/:id/preview", requireAdmin, async (c) => {
   try {
-    const shelf = await readShelf(c.env.DB, c.get("user").userId);
-    if (shelf.state.audience === "young") return c.json({ error: "This profile uses the edited collection." }, 403);
     const excerpts = await previewSource(c.env, c.get("user"), c.req.param("id"));
     if (!excerpts) return c.json({ error: "Source unavailable." }, 404);
     return c.json({ excerpts });
@@ -111,8 +109,6 @@ const accountSchema = z
 readerSourcesRoutes.post("/reader/accounts", requireAdmin, async (c) => {
   const user = c.get("user");
   if (!c.env.READER_VAULT_KEY) return c.json({ error: "Account storage unavailable." }, 503);
-  if ((await readShelf(c.env.DB, user.userId)).state.audience === "young")
-    return c.json({ error: "Unavailable for this profile." }, 403);
   const parsed = await parseBody(c.req.raw, accountSchema);
   if (!parsed.ok) return c.json({ error: "Check your account details." }, 400);
   const service = services.find((s) => s.id === parsed.data.service);
@@ -148,8 +144,7 @@ readerSourcesRoutes.patch("/reader/daily/:id", requireAdmin, async (c) => {
     await removeWatch(c.env.DB, user.userId, id).run();
     return c.json({ ok: true });
   }
-  if (!c.env.READER_VAULT_KEY || (await readShelf(c.env.DB, user.userId)).state.audience === "young")
-    return c.json({ error: "Daily reading unavailable." }, 403);
+  if (!c.env.READER_VAULT_KEY) return c.json({ error: "Daily reading unavailable." }, 403);
   const list = await listSources(c.env, user);
   const source = list.sources.find((s) => s.id === id && s.enabled && s.kind !== "connection");
   if (!source) return c.json({ error: "Source unavailable." }, 404);
@@ -160,8 +155,6 @@ readerSourcesRoutes.patch("/reader/daily/:id", requireAdmin, async (c) => {
 readerSourcesRoutes.post("/reader/inspect", requireAdmin, async (c) => {
   const input = await parseBody(c.req.raw, z.object({ url: z.string().trim().refine(isSourceLink) }).strict());
   if (!input.ok) return c.json({ error: "Check the public link." }, 400);
-  if ((await readShelf(c.env.DB, c.get("user").userId)).state.audience === "young")
-    return c.json({ error: "Unavailable for this profile." }, 403);
   try {
     return c.json(await inspectLink(input.data.url));
   } catch {
@@ -171,8 +164,7 @@ readerSourcesRoutes.post("/reader/inspect", requireAdmin, async (c) => {
 
 readerSourcesRoutes.post("/reader/import", requireAdmin, async (c) => {
   const user = c.get("user");
-  if (!researchReady(c.env) || (await readShelf(c.env.DB, user.userId)).state.audience === "young")
-    return c.json({ error: "Import unavailable." }, 403);
+  if (!researchReady(c.env)) return c.json({ error: "Import unavailable." }, 403);
   if (Number(c.req.header("content-length") || 0) > fileLimit + 16384) return c.json({ error: "File too large." }, 413);
   const form = await c.req.formData().catch(() => null);
   const file = form?.get("file");

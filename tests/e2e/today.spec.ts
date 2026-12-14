@@ -99,7 +99,7 @@ test("a daily source shows its matched interest before any AI call and respects 
   expect(calls.byPath("/api/reader/research")).toHaveLength(0);
 });
 
-test("morning lessons require a separate choice and switching to young revokes it", async ({ page }) => {
+test("the opt-in morning schedule is independent of audience", async ({ page }) => {
   const calls = await mockApi(page);
   await page.goto("/world");
   const mode = page.getByLabel("When should Primer write?");
@@ -107,8 +107,11 @@ test("morning lessons require a separate choice and switching to young revokes i
   await mode.selectOption("daily");
   await expect(mode).toHaveValue("daily");
   await page.getByLabel("Audience").selectOption("young");
-  await expect(mode).toHaveCount(0);
+  await expect(mode).toHaveValue("daily");
   await page.getByLabel("Audience").selectOption("adult");
+  await expect(mode).toHaveValue("daily");
+  await mode.selectOption("off");
+  await page.getByLabel("Audience").selectOption("young");
   await expect(mode).toHaveValue("off");
   expect(calls.byPath("/api/reader/research")).toHaveLength(0);
 });

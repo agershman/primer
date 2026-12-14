@@ -86,55 +86,81 @@ test("authenticated install manifest and native prompt are available from Your w
   await expect(page.getByRole("button", { name: "Install Primer" })).toHaveCount(0);
 });
 
-test("Young reader keeps an empty edition personal and only opens samples on request", async ({ page }) => {
+test("Young reader creates a personal lesson from an empty edition and goes deeper on demand", async ({ page }) => {
   const saved = { ...state, audience: "young", featured: "flight", level: "simple" };
-  const calls = await mockApi(page, { "/api/reader": { ...reader, state: saved, lessons: [] } });
+  const created = { ...lesson, audience: "young" };
+  const dive = {
+    title: "How a defense changes shape",
+    audience: "young",
+    body: "## Watch the gaps\nThe gaps move as the players move. [1]",
+    sources: created.sources,
+  };
+  const calls = await mockApi(page, {
+    "/api/reader": { ...reader, state: saved, lessons: [] },
+    "/api/reader/research": { lesson: created },
+    "/api/reader/deeper": { lesson: { ...created, dive } },
+  });
   await page.goto("/");
-  await expect(page.getByText("Young reader", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Running and Panthers football/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Audience · Young reader" })).toBeVisible();
   await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
-  await expect(page.getByText("Create lesson")).toHaveCount(0);
+  await expect(page.getByLabel("Learn from")).toHaveValue("interest:Panthers football");
   await page.getByRole("navigation").getByText("Trails").click();
-  await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
   await expect(page.getByText("Photography")).toHaveCount(0);
   await page.getByText("Browse sample lessons").click();
-  await expect(page.getByRole("heading", { name: "Sample lessons" })).toBeVisible();
   await page.getByText("How to catch a bird in flight").click();
   await expect(page.getByText(/Sample lesson · Photography/i)).toBeVisible();
   await page.getByRole("navigation").getByText("Today").click();
   await page.reload();
-  await expect(page.getByText("Young reader", { exact: true })).toBeVisible();
   await expect(page.getByText("How to catch a bird in flight")).toHaveCount(0);
   expect(calls.byPath("/api/reader/research")).toHaveLength(0);
+  await page.getByRole("button", { name: "Create lesson" }).click();
+  await expect(page.getByRole("heading", { name: lesson.title })).toBeVisible();
+  expect(calls.byPath("/api/reader/research")[0].body).toMatchObject({
+    interest: "Panthers football",
+    audience: "young",
+  });
+  await page.getByRole("button", { name: "Go deeper" }).click();
+  await expect(page.getByRole("heading", { name: dive.title })).toBeVisible();
+  await expect(page.getByText("Further reading · Young reader")).toBeVisible();
+  await page.getByRole("navigation").getByText("Trails").click();
+  await expect(page.getByRole("heading", { name: "Panthers football", exact: true })).toBeVisible();
+  expect(calls.byPath("/api/reader/deeper")).toHaveLength(1);
   expect(calls.byPath("/api/reader/morning")).toHaveLength(0);
-  expect(calls.byPath("/api/reader/state")).toHaveLength(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
-test("switching audiences restores lessons and sources from the server without a manual refresh", async ({ page }) => {
-  let young = true;
+test("changing reading audience keeps existing lessons and sources and spends nothing", async ({ page }) => {
   const calls = await mockApi(page, {
-    "/api/reader": () =>
-      young
-        ? { ...reader, state: { ...state, audience: "young" }, lessons: [] }
-        : { ...reader, following: [{ id: "garden", kind: "publication", enabled: true, label: "Gardening" }] },
-    "/api/reader/state": ({ state, revision }: typeof reader) => {
-      young = String(state.audience) === "young";
-      return { revision: revision + 1 };
+    "/api/reader": {
+      ...reader,
+      state: { ...state, audience: "young" },
+      following: [{ id: "garden", kind: "publication", enabled: true, label: "Gardening" }],
     },
   });
   await page.goto("/");
-  await page.getByRole("link", { name: "Reading preferences" }).click();
-  await expect(page.getByLabel("Audience")).toBeInViewport();
-  await page.getByLabel("Audience").selectOption("adult");
-  await page.getByRole("navigation").getByText("Today").click();
-  await expect(page.getByRole("heading", { name: older.title })).toBeVisible();
-  await expect(page.getByText("Sources (1)")).toBeVisible();
-  await page.getByLabel("Your world").click();
-  await page.getByLabel("Audience").selectOption("young");
-  await page.getByRole("navigation").getByText("Today").click();
-  await expect(page.getByText("Young reader", { exact: true })).toBeVisible();
-  await expect(page.getByText(older.title)).toHaveCount(0);
-  await expect(page.getByText("Sources (1)")).toHaveCount(0);
+  for (const audience of ["adult", "young"]) {
+    await page.getByRole("link", { name: /Audience ·/ }).click();
+    await expect(page.getByLabel("Audience")).toBeInViewport();
+    await page.getByLabel("Audience").selectOption(audience);
+    await page.getByRole("navigation").getByText("Today").click();
+    await expect(page.getByRole("heading", { name: older.title })).toBeVisible();
+    await expect(page.getByText("Sources (1)")).toBeVisible();
+    await expect(page.getByText("Create lesson")).toBeVisible();
+  }
+  expect(calls.byPath("/api/reader")).toHaveLength(1);
   expect(calls.byPath("/api/reader/research")).toHaveLength(0);
+});
+
+test("a new young reader can ask a public question without a sample match", async ({ page }) => {
+  const calls = await mockApi(page, {
+    "/api/reader": { ...reader, state: { ...emptyShelf, audience: "young" }, lessons: [] },
+    "/api/reader/research": { lesson: { ...older, audience: "young" } },
+  });
+  await page.goto("/");
+  await page.getByLabel("Your question").fill("How do muscles work when we run?");
+  await page.getByText("Explore this question").click();
+  expect(calls.byPath("/api/reader/research")).toHaveLength(0);
+  await page.getByText("Research this question").click();
+  await expect(page.getByRole("heading", { name: older.title })).toBeVisible();
+  expect(calls.byPath("/api/reader/research")[0].body).toMatchObject({ audience: "young" });
 });

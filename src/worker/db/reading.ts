@@ -91,7 +91,7 @@ export async function setConnection(db: D1Database, userId: string, id: string, 
 // reopen a daily allowance or re-run an already claimed morning slot.
 export async function clearGeneratedLessons(db: D1Database, userId: string, revision: number, ids: string[]) {
   const { state, revision: stored } = await readShelf(db, userId);
-  if (stored !== revision || state.audience === "young" || !ids.length) return null;
+  if (stored !== revision || !ids.length) return null;
   const selection = JSON.stringify(ids);
   const found = await db
     .prepare("SELECT COUNT(*) AS n FROM reading_lessons WHERE user_id=? AND id IN (SELECT value FROM json_each(?))")

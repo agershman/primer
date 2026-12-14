@@ -16,7 +16,7 @@ test("preferences, reading level and cost controls are part of Your world", asyn
   await expect(page.getByRole("button", { name: "Simpler", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.locator('main a[href="/sources"]').click();
   await expect(page.getByLabel("Add a note")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Following" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
   expect(calls.byPath("/api/reader/sources")).toHaveLength(0);
 });
 

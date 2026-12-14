@@ -36,8 +36,6 @@ export async function runMorningNow(
   if (usage.research >= usage.researchLimit)
     throw new ReaderError("Today’s research requests have been used. Try again after 00:00 UTC.");
   if (input.mode === "daily") {
-    if ((await readShelf(env.DB, user.userId)).state.audience === "young")
-      throw new ReaderError("This profile uses the edited collection.");
     await refreshWatches(env, user, true);
   }
   const result = await generateMorning(
@@ -62,7 +60,7 @@ async function generateMorning(
   const { state } = await readShelf(db, userId);
   const { audience, interests } = state;
   const morning = manual?.mode ?? state.morning;
-  if (!morning || morning === "off" || audience === "young" || (await readerPaused(db, userId))) return;
+  if (!morning || morning === "off" || (await readerPaused(db, userId))) return;
   const utc = new Date().toISOString().slice(0, 10);
   const day = userToday(owner.timezone);
   const request = { progress, userId, day, audience, id: manual?.id ?? "morning-" + utc };

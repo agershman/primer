@@ -146,11 +146,63 @@ it("resumes a job by key, isolates the payload, caches art and a companion, and 
   expect((await data("/jobs/" + q.id)).lesson).toBeUndefined();
   expect((await readerUsage(db, key.userId, true)).research).toBe(2);
 });
-it("keeps a saved passage out of public search and art, even for a companion", async () => {
+it.each([
+  ["young", "young reader"],
+  ["teen", "teenager"],
+  ["adult", "curious adult"],
+  ["general", "broad audience"],
+])("carries the %s voice and independent subject knowledge through background research and a companion", async (audience, voice) => {
+  const q = { ...ask(), audience };
+  await data("/state", {
+    revision: 1,
+    state: { ...state, audience, familiarity: [{ topic: "Running", level: "experienced" }] },
+  });
+  await data("/research", q);
+  provider(plan, draft(), prose, verdict);
+  run.mockResolvedValueOnce({ image: btoa(String.fromCharCode(255, 216) + "test") });
+  await executeJob(config, create.mock.calls[0][0].params);
+  const original = (await data("/jobs/" + q.id)).lesson;
+  expect(original).toMatchObject({ audience, illustrated: true, interest: "Running" });
+  if (audience === "young") expect(run.mock.calls[4][1].prompt).toContain("child-friendly");
+  const dive = { id: crypto.randomUUID(), lessonId: q.id };
+  await data("/deeper", dive);
+  provider(plan, draft(true), companion, verdict);
+  await executeJob(config, create.mock.calls[1][0].params);
+  const finished = (await data("/jobs/" + dive.id)).lesson;
+  expect(finished?.dive?.audience).toBe(audience);
+  expect(finished?.body).toBe(original?.body);
+  const calls = run.mock.calls.filter(([, input]) => input.messages);
+  expect(calls).toHaveLength(8);
+  for (const [, input] of calls) {
+    expect(input.messages[0].content).toContain(voice);
+    const payload = JSON.parse(input.messages[1].content);
+    if (payload.profile) expect(payload.profile.level).toBe("experienced");
+    if (audience === "young") expect(input.messages[0].content).not.toContain("curious adult");
+  }
+  expect((await request("/lessons/clear", { ids: [q.id], revision: 2 })).status).toBe(200);
+  expect((await data()).lessons).toHaveLength(0);
+  expect((await request("/art/" + q.id)).status).toBe(404);
+});
+it("honors a switch to Young reader while a request is queued", async () => {
+  const q = ask();
+  await data("/research", q);
+  await data("/state", { revision: 1, state: { ...state, audience: "young" } });
+  expect((await data()).activeJob).toBe(q.id);
+  provider(plan, draft(), prose, verdict);
+  run.mockResolvedValueOnce({});
+  await executeJob(config, create.mock.calls[0][0].params);
+  expect((await data("/jobs/" + q.id)).lesson?.audience).toBe("young");
+  expect(JSON.parse(run.mock.calls[0][1].messages[1].content).audience).toBe("young");
+});
+it.each([
+  "young",
+  "adult",
+])("keeps a %s passage out of public search and art, even for a companion", async (audience) => {
+  await data("/state", { revision: 1, state: { ...state, audience } });
   const input = {
     id: crypto.randomUUID(),
     question: "What is the main argument?",
-    audience: "adult",
+    audience,
     excerpt: { title: "Test", text: collection[0].body, url: "https://example.org/a" },
   };
   await data("/research", input);
@@ -163,6 +215,9 @@ it("keeps a saved passage out of public search and art, even for a companion", a
   expect(JSON.parse(run.mock.calls[2][1].messages[1].content).question).toContain("Running economy");
   expect((await data("/jobs/" + q.id)).lesson?.dive?.title).toBe("A closer look");
   expect(run).toHaveBeenCalledTimes(5);
+  if (audience === "young") {
+    for (const [, body] of run.mock.calls) expect(body.messages[0].content).toContain("young reader");
+  }
   expect(fetch).not.toHaveBeenCalled();
 });
 it("refuses shallow output and unreconciled citation numbers", async () => {

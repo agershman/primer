@@ -25,8 +25,8 @@ import type { Env, UserContext } from "../types.js";
 import { userToday } from "../util/time.js";
 
 type AppEnv = { Bindings: Env; Variables: { user: UserContext } };
-async function sourceUpdates(env: Env, user: UserContext, young: boolean) {
-  if (!user.isAdmin || young) return { following: [], discoveries: [] };
+async function sourceUpdates(env: Env, user: UserContext) {
+  if (!user.isAdmin) return { following: [], discoveries: [] };
   const following = (await listSources(env, user)).sources.filter((s) => s.enabled);
   const discoveries = following.some((s) => s.daily) ? await dailyPicks(env, user, { following }) : [];
   return { following, discoveries };
@@ -37,10 +37,9 @@ readingRoutes.get("/reader", async (c) => {
   const [shelf, lessons] = await Promise.all([readShelf(c.env.DB, user.userId), readLessons(c.env.DB, user.userId)]);
   return c.json({
     ...shelf,
-    ...(await sourceUpdates(c.env, user, shelf.state.audience === "young")),
-    lessons: shelf.state.audience === "young" ? [] : lessons,
-    activeJob:
-      c.env.READER_WORKFLOW && shelf.state.audience !== "young" ? await activeJob(c.env.DB, user.userId) : undefined,
+    ...(await sourceUpdates(c.env, user)),
+    lessons,
+    activeJob: c.env.READER_WORKFLOW ? await activeJob(c.env.DB, user.userId) : undefined,
     canResearch: researchReady(c.env),
     aiPaused: await readerPaused(c.env.DB, user.userId),
     canManageSources: user.isAdmin,
@@ -49,17 +48,16 @@ readingRoutes.get("/reader", async (c) => {
 });
 readingRoutes.get("/reader/daily", async (c) => {
   const user = c.get("user");
-  const shelf = await readShelf(c.env.DB, user.userId);
   if (c.req.query("edition") === "1") {
-    const young = shelf.state.audience === "young";
+    const shelf = await readShelf(c.env.DB, user.userId);
     const id = "morning-" + new Date().toISOString().slice(0, 10);
     const morningLesson =
-      user.isAdmin && !young && shelf.state.morning && shelf.state.morning !== "off"
+      user.isAdmin && shelf.state.morning && shelf.state.morning !== "off"
         ? ((await readLesson(c.env.DB, user.userId, id)) ?? null)
         : null;
-    return c.json({ ...(await sourceUpdates(c.env, user, young)), morningLesson });
+    return c.json({ ...(await sourceUpdates(c.env, user)), morningLesson });
   }
-  return c.json(shelf.state.audience === "young" ? [] : await dailyPicks(c.env, user));
+  return c.json(await dailyPicks(c.env, user));
 });
 readingRoutes.post("/reader/state", async (c) => {
   const req = await parseBody(c.req.raw, updateShelf);
@@ -81,8 +79,6 @@ readingRoutes.post("/reader/research", async (c) => {
   const user = c.get("user");
   const { id, question, audience, noteId, excerpt, interest } = req.data;
   const stored = await readShelf(db, user.userId);
-  if (stored.state.audience === "young" || audience === "young")
-    return c.json({ error: "This profile uses the edited collection." }, 403);
   const note = noteId ? stored.state.notes.find((n) => n.id === noteId) : undefined;
   if (excerpt && !user.isAdmin) return c.json({ error: "Only the owner can use connected sources." }, 403);
   const passage = note?.text ?? excerpt?.text;
@@ -106,8 +102,6 @@ readingRoutes.post("/reader/deeper", async (c) => {
   if (!req.ok) return c.json(req.error, 400);
   const user = c.get("user");
   const db = c.env.DB;
-  if ((await readShelf(db, user.userId)).state.audience === "young")
-    return c.json({ error: "This profile uses the edited collection." }, 403);
   const target = await readLesson(db, user.userId, req.data.lessonId);
   if (!target) return c.json({ error: "Lesson unavailable." }, 404);
   if (target.dive) return c.json({ lesson: target });
@@ -116,8 +110,6 @@ readingRoutes.post("/reader/deeper", async (c) => {
 });
 readingRoutes.get("/reader/jobs/:id", async (c) => {
   const user = c.get("user");
-  if ((await readShelf(c.env.DB, user.userId)).state.audience === "young")
-    return c.json({ error: "This profile uses the edited collection." }, 403);
   return c.json(await jobStatus(c.env.DB, user.userId, c.req.param("id")));
 });
 readingRoutes.get("/reader/art/:id", async (c) => {
@@ -138,8 +130,6 @@ readingRoutes.post("/reader/morning", requireAdmin, async (c) => {
   const req = await parseBody(c.req.raw, runMorningInput);
   if (!req.ok) return c.json(req.error, 400);
   const user = c.get("user");
-  if ((await readShelf(c.env.DB, user.userId)).state.audience === "young")
-    return c.json({ error: "This profile uses the edited collection." }, 403);
   if (c.env.READER_WORKFLOW) return c.json(await enqueue(c.env, user.userId, req.data), 202);
   return sendLesson(c, () => runMorningNow(c.env, user, req.data));
 });

@@ -138,10 +138,30 @@ it.each([
   expect(res.data.error).toContain("source check");
   expect((await request()).data.lessons).toHaveLength(0);
 });
-it("does not run inference after a young reader preference, even with an adult request", async () => {
+it("uses the saved young voice even for a stale adult tab and keeps the same source checks", async () => {
   await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
-  expect((await request("/research", { ...inputs(), audience: "adult" })).status).toBe(403);
-  expect(run).not.toHaveBeenCalled();
+  answers({ topics: ["Shutter speed"], appropriate: true }, article, approved);
+  const response = await request<{ lesson: ReaderData["lessons"][number] }>("/research", {
+    ...inputs(),
+    audience: "adult",
+  });
+  expect(response.data.lesson.audience).toBe("young");
+  expect((await request()).data.lessons).toHaveLength(1);
+  for (const [, body] of run.mock.calls) {
+    expect(body.messages[0].content).toContain("young reader");
+    expect(body.messages[0].content).not.toContain("curious adult");
+    expect(JSON.parse(body.messages[1].content).audience).toBe("young");
+  }
+  answers({ topics: ["Shutter speed"], appropriate: true }, article, { ...approved, safe: false });
+  expect((await request<{ error: string }>("/research", inputs())).data.error).toContain("source check");
+  expect((await request()).data.lessons).toHaveLength(1);
+});
+it("declines unsuitable young reader topics before any lookup", async () => {
+  await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
+  answers({ appropriate: false, topics: [] });
+  expect((await request<{ error: string }>("/research", inputs())).data.error).toContain("reading profile");
+  expect(fetch).not.toHaveBeenCalled();
+  expect(run).toHaveBeenCalledTimes(1);
 });
 it("bounds failed research and declines when no references are found", async () => {
   vi.stubGlobal(
@@ -193,8 +213,8 @@ it("starts neutral and only previews a saved publication on demand for the owner
   expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: "manual" }));
   expect((await request()).data.state.notes).toEqual([]);
   await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
-  expect((await request(preview, {})).status).toBe(403);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect((await request(preview, {})).status).toBe(200);
+  expect(fetch).toHaveBeenCalledTimes(2);
   expect(run).not.toHaveBeenCalled();
   expect((await request(item, undefined, owner, "DELETE")).data).toEqual({ deleted: true });
 });
@@ -305,7 +325,7 @@ it("lists on-demand sources on Today without calling a provider and removes paus
   expect((await request()).data.following).toEqual([{ label: "The journal", id, kind: "publication", enabled: true }]);
   expect((await request("", undefined, "other@example.com")).data.following).toEqual([]);
   await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
-  expect((await request()).data.following).toEqual([]);
+  expect((await request()).data.following).toEqual([{ label: "The journal", id, kind: "publication", enabled: true }]);
   await request("/state", { revision: 1, state: emptyShelf });
   await request("/sources/" + id, { enabled: false }, owner, "PATCH");
   expect((await request()).data.following).toEqual([]);
@@ -314,11 +334,11 @@ it("lists on-demand sources on Today without calling a provider and removes paus
 });
 
 const morning = () => morningLesson({ ...bindings, ALLOWED_EMAILS: owner });
-it("never schedules AI by default, for a different owner, under pause or for a young reader", async () => {
+it("never schedules AI by default, for a different owner, under pause or over budget", async () => {
   const state = { ...emptyShelf, interests: ["Photography"] };
   await request("/state", { revision: 0, state });
   await morning();
-  await request("/state", { revision: 1, state: { ...state, morning: "daily", audience: "young" } });
+  await request("/state", { revision: 1, state: { ...state, morning: "off", audience: "young" } });
   await morning();
   await request("/state", { revision: 2, state: { ...state, morning: "interests" } });
   await morningLesson({ ...bindings, ALLOWED_EMAILS: "other@example.com" });
@@ -330,9 +350,13 @@ it("never schedules AI by default, for a different owner, under pause or for a y
   expect(fetch).not.toHaveBeenCalled();
   expect(await db.prepare("SELECT * FROM reading_requests").first()).toBeNull();
 });
-it("creates at most one morning lesson per UTC day, without sending saved notes into public research", async () => {
+it.each([
+  "young",
+  "adult",
+])("creates one opted-in %s morning lesson per UTC day without sending saved notes", async (audience) => {
   const state = {
     ...stored,
+    audience,
     morning: "interests",
     interests: ["Photography"],
     notes: [{ ...stored.notes[0], purpose: "context", text: "Private content that must not leave" }],
@@ -348,6 +372,7 @@ it("creates at most one morning lesson per UTC day, without sending saved notes 
   expect(read.data.lessons).toHaveLength(1);
   const lesson = read.data.lessons[0];
   expect(lesson.id).toMatch(/^morning-/);
+  expect(lesson.audience).toBe(audience);
   expect((await request("/daily?edition=1")).data).toMatchObject({ morningLesson: lesson });
   expect((await request("/daily?edition=1", undefined, "other@example.com")).data).toEqual({
     morningLesson: null,
@@ -428,12 +453,10 @@ it("runs the morning selector twice on demand with scheduling off, leaving the c
   expect(await db.prepare("SELECT COUNT(*) n FROM reading_requests").first()).toEqual({ n: 2 });
 });
 
-it("does not spend on an empty, paused, young or over-budget morning run", async () => {
+it("does not spend on an empty, paused or over-budget young reader morning run", async () => {
   const go = () => request<{ error: string }>("/morning", { id: crypto.randomUUID(), mode: "interests" });
   expect((await go()).data.error).toMatch(/No new material/);
   await request("/state", { state: { ...emptyShelf, interests: ["Photography"], audience: "young" }, revision: 0 });
-  expect((await go()).status).toBe(403);
-  await request("/state", { state: { ...emptyShelf, interests: ["Photography"] }, revision: 1 });
   await request("/usage", { paused: true }, owner, "PATCH");
   expect((await go()).data.error).toMatch(/paused/);
   await request("/usage", { paused: false }, owner, "PATCH");

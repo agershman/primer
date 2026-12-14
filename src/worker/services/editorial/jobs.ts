@@ -71,8 +71,7 @@ export async function executeJob(env: Env, { userId, id }: { userId: string; id:
   const progress = (stage: string) => stageJob(db, userId, id, stage);
   try {
     const owner = await personalOwner(db, env.ALLOWED_EMAILS ?? "");
-    if (owner?.id !== userId || (await readShelf(db, userId)).state.audience === "young")
-      throw new ReaderError("This reading profile cannot generate lessons.");
+    if (owner?.id !== userId) throw new ReaderError("This reading profile cannot generate lessons.");
     const task = await unseal<Work>(env, userId + "/" + id, row.request);
     let lesson: Lesson;
     if ("mode" in task) {

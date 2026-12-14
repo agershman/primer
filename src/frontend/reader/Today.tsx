@@ -62,7 +62,7 @@ export function Today(props: Props) {
                     ? "From a passage"
                     : "Researched for you"}
               </span>
-              <Listen lesson={feature} level={state.level} />
+              <Listen lesson={feature} level="regular" />
             </div>
             <h1>{feature.title}</h1>
             <div className="meta">

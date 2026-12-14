@@ -11,7 +11,7 @@ export async function illustrate(env: Env, userId: string, lesson: Lesson) {
   if (!hold) return;
   const { image } = await env.AI.run(model, {
     steps: 4,
-    prompt: `Fine editorial watercolor and engraved linework on warm ivory paper, restrained teal, ochre and ink. A single concrete object or landscape symbolic of ${lesson.title}. Subject: ${lesson.sources[0].label.slice(0, 95)}. Dynamic composition, generous blank margins, natural paper edges. No lettering, typography, logos, charts, people or portraits. Family friendly still life. Illustration only.`,
+    prompt: `Fine editorial watercolor and engraved linework on warm ivory paper, restrained teal, ochre and ink. ${lesson.audience === "young" ? "A welcoming, child-friendly illustration with a clear visual example and no disturbing scenes." : ""} A single concrete object or landscape symbolic of ${lesson.title}. Subject: ${lesson.sources[0].label.slice(0, 95)}. Dynamic composition, generous blank margins, natural paper edges. No lettering, typography, logos, charts, people or portraits. Family friendly still life. Illustration only.`,
   });
   if (!image) return;
   await hold.settle(price);

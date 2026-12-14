@@ -5,6 +5,7 @@ import { type Focus, passageQuestion, topicQuestion } from "../../shared/edition
 import type { Excerpt } from "../../shared/reader-sources";
 import type { Lesson, Shelf } from "../../shared/reading";
 import { apiPost } from "../utils/api";
+import { audienceLabel } from "./preferences";
 import { useResearch } from "./useResearch";
 
 export type BuilderProps = {
@@ -52,8 +53,14 @@ function Builder({
     custom ??
     (focus.kind === "interest" ? topicQuestion(focus.label, lessons) : passageQuestion(text ?? "", state.interests));
   const existing = lessons.find(
-    (l) => l.generated && !state.muted.includes(l.id) && l.passage === text && l.origin === question.trim(),
+    (l) =>
+      l.generated &&
+      (l.audience ?? "general") === state.audience &&
+      !state.muted.includes(l.id) &&
+      l.passage === text &&
+      l.origin === question.trim(),
   );
+  const writingFor = audienceLabel(state.audience);
   const locked = checking || busy;
   async function check() {
     if (focus.kind !== "source") return;
@@ -171,6 +178,11 @@ function Builder({
         )}
       </div>
       <div>
+        {writingFor && (
+          <Link className="under hint" to="/world#audience">
+            Audience · {writingFor}
+          </Link>
+        )}
         <label>
           Learn from
           <select value={focus.id} disabled={locked} onChange={(e) => select(e.target.value)}>

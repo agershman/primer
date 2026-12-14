@@ -6,7 +6,7 @@ import type { Lesson, Shelf } from "../../shared/reading";
 import { LessonArt, Preview } from "./Illustration";
 import { Listen } from "./Listen";
 import { Prose, ReferencesList } from "./Prose";
-import { levels } from "./preferences";
+import { audienceLabel, levels } from "./preferences";
 import { Recall } from "./Recall";
 import { useResearch } from "./useResearch";
 import type { Update } from "./useShelf";
@@ -24,6 +24,8 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
     }
   }, [hash, l.dive]);
   const deeper = expanded && !!l.dive;
+  const writtenFor = audienceLabel(l.audience);
+  const diveAudience = audienceLabel(l.dive ? l.dive.audience : state.audience);
   const saved = state.saved.includes(l.id);
   const followed = state.interests.includes(l.trail);
   const muted = state.muted.includes(l.id);
@@ -50,6 +52,7 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
       <section>
         <div className="eyebrow">
           {!l.generated && "Sample lesson · "}
+          {writtenFor && writtenFor + " · "}
           {l.trail} {l.generated ? " · " + Math.max(1, Math.ceil(proseWords(l.body) / 200)) + " min read" : ""}
         </div>
         <h1>{l.title}</h1>
@@ -104,7 +107,10 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
       </section>
       {l.generated && (
         <section id="deeper" className="deeper">
-          <span className="eyebrow">Further reading</span>
+          <span className="eyebrow">
+            Further reading
+            {diveAudience && " · " + diveAudience}
+          </span>
           {l.dive ? (
             <>
               <h2>{l.dive.title}</h2>
@@ -126,7 +132,7 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
             </>
           ) : canResearch ? (
             <>
-              <p>Commission a longer article on this subject. It stays here for you to revisit.</p>
+              <p>Explore how it works in more detail. Your new article stays here to read again.</p>
               <button
                 type="button"
                 className="action"
@@ -188,7 +194,7 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
         )}
         {next && <Preview lesson={next} label="Next in this trail" />}
         <Link to="/ask" className="under">
-          {state.audience === "young" ? "Search samples" : "Ask another question"}
+          Ask another question
         </Link>
       </section>
     </main>

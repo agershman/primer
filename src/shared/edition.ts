@@ -14,7 +14,6 @@ export function editionChoices(
   following: ReadingSource[] | undefined,
   discoveries: Discovery[],
 ): Focus[] {
-  if (state.audience === "young") return [];
   const choices: Focus[] = [];
   const topics = terms(state.interests.join(" "));
   const sources: ReadingSource[] =

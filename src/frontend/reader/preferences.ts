@@ -14,3 +14,8 @@ export const purposes = [
   ["reference", "Reference only"],
   ["later", "Explore later"],
 ] as const;
+
+export function audienceLabel(audience?: (typeof profiles)[number][0]) {
+  if (!audience || audience === "general") return "";
+  return profiles.find(([id]) => id === audience)?.[1] ?? "";
+}

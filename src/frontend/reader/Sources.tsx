@@ -29,7 +29,6 @@ export function Sources({
   const { hash, search } = useLocation();
   const fileInput = useRef<HTMLInputElement>(null);
   const [epoch, setEpoch] = useState(0);
-  const allowFeeds = canManageSources && props.state.audience !== "young";
   const [suggestion, setSuggestion] = useState<Suggestion>();
   function showCatalog(selection?: Suggestion) {
     setSuggestion(selection);
@@ -37,7 +36,11 @@ export function Sources({
     window.scrollTo(0, 0);
   }
   const [tab, setTab] = useState<Tab>(
-    allowFeeds && search === "?following" ? "following" : allowFeeds && search === "?services" ? "services" : "add",
+    canManageSources && search === "?following"
+      ? "following"
+      : canManageSources && search === "?services"
+        ? "services"
+        : "add",
   );
   const [draft, setDraft] = useState<Draft>(() => {
     const from = new URLSearchParams(search).get("from");
@@ -67,7 +70,7 @@ export function Sources({
           <Plus />
           Add source
         </button>
-        {allowFeeds && (
+        {canManageSources && (
           <button type="button" aria-pressed={tab === "following"} onClick={() => setTab("following")}>
             <BookOpen />
             Following
@@ -100,8 +103,8 @@ export function Sources({
             draft={draft}
             setDraft={setDraft}
             onFollow={refreshDaily}
-            allowFeeds={allowFeeds}
-            canConvert={allowFeeds && props.canResearch}
+            allowFeeds={canManageSources}
+            canConvert={canManageSources && props.canResearch}
             services={showCatalog}
             canConnect={canConnect}
             fileInput={fileInput}
@@ -109,7 +112,7 @@ export function Sources({
           />
         </Notes>
       </div>
-      {allowFeeds && tab === "services" && (
+      {canManageSources && tab === "services" && (
         <ServiceCatalog
           canConnect={canConnect}
           suggestion={suggestion}
@@ -126,7 +129,7 @@ export function Sources({
           }}
         />
       )}
-      {allowFeeds && tab === "following" && (
+      {canManageSources && tab === "following" && (
         <Following refreshDaily={refreshDaily} onChoose={choose} connect={() => showCatalog()} />
       )}
     </main>

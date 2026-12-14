@@ -1,6 +1,5 @@
 import type { Discovery, Excerpt, ReadingSource } from "../../../shared/reader-sources.js";
 import { saveWatch, watches, watchOwners } from "../../db/reader-sources.js";
-import { readShelf } from "../../db/reading.js";
 import type { Env, UserContext } from "../../types.js";
 import { loadUserSettingsFromDb } from "../../util/load-user-settings.js";
 import { listSources, previewSource } from "../reader-sources.js";
@@ -12,7 +11,6 @@ export async function refreshDaily(env: Env) {
   if (!env.READER_VAULT_KEY) return;
   for (const { id, email } of await watchOwners(env.DB)) {
     if (env.ALLOWED_EMAILS?.trim().toLowerCase() !== email.toLowerCase()) continue;
-    if ((await readShelf(env.DB, id)).state.audience === "young") continue;
     const settings = await loadUserSettingsFromDb(env.DB, id);
     if (!settings) continue;
     const user = { userId: id, email, isAdmin: true, settings };

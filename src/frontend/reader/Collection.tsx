@@ -4,35 +4,6 @@ import type { Lesson, Shelf } from "../../shared/reading";
 import { Preview } from "./Illustration";
 import { Recall } from "./Recall";
 import type { Update } from "./useShelf";
-export function YoungReader({ interests, trails }: { interests: string[]; trails: boolean }) {
-  const names = new Intl.ListFormat("en").format(interests.slice(0, 3));
-  return (
-    <main className="measure">
-      <div className="eyebrow">Young reader</div>
-      <h1>{trails ? "Learning trails" : "What would you like to read?"}</h1>
-      <p>
-        Young reader uses a collection of edited lessons. Personal lessons are hidden and AI lesson creation is off.
-      </p>
-      {interests.length > 0 && (
-        <p>
-          {interests.length > 3
-            ? "Your " + interests.length + " interests are saved, including " + names
-            : names + (interests.length === 1 ? " is saved" : " are saved")}
-          .
-        </p>
-      )}
-      <Link to="/collection" className="action">
-        Browse sample lessons <ArrowRight />
-      </Link>
-      <p>
-        <Link className="under" to="/world#audience">
-          Reading preferences
-        </Link>
-      </p>
-    </main>
-  );
-}
-
 export function Trails({
   lessons,
   state: s,

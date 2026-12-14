@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { chooseLesson, type Lesson, type Shelf } from "../../shared/reading";
 import { DictationButton } from "../components/DictationButton";
 import { Art } from "./Illustration";
+import { audienceLabel } from "./preferences";
 import { useResearch } from "./useResearch";
 
 type AskProps = {
@@ -20,7 +21,7 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
   const [question, setQuestion] = useState(new URLSearchParams(search).get("topic")?.slice(0, 310) ?? "");
   const [result, setResult] = useState(false);
   const { busy, error, setError, research } = useResearch();
-  if (noteId !== null && (!note || state.audience === "young" || !canResearch || note.text.length < 80))
+  if (noteId !== null && (!note || !canResearch || note.text.length < 80))
     return (
       <main className="measure">
         <h1>Passage unavailable</h1>
@@ -30,10 +31,10 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
         </Link>
       </main>
     );
+  const writingFor = audienceLabel(state.audience);
   const typed = question.trim();
   const matching = chooseLesson(lessons, typed);
-  const young = state.audience === "young";
-  const publicAllowed = !young && canResearch;
+
   function edit(t: string) {
     setResult(false);
     setError("");
@@ -43,14 +44,19 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
     <main className="welcome">
       <Art index={note ? 8 : 0} />
       <div>
-        <h1>{note ? "Ask about this passage" : young ? "Search sample lessons" : "What are you curious about?"}</h1>
+        {writingFor && (
+          <Link className="under hint" to="/world#audience">
+            Audience · {writingFor}
+          </Link>
+        )}
+        <h1>{note ? "Ask about this passage" : "What are you curious about?"}</h1>
         {note ? (
           <blockquote>
             {note.text.slice(0, 260)}
             {note.text.length > 260 ? "…" : ""}
           </blockquote>
         ) : (
-          <p>{young ? "Search the edited collection for a topic." : "Start with a question, big or small."}</p>
+          <p>Start with a question, big or small.</p>
         )}
         <form
           onSubmit={(e) => {
@@ -66,21 +72,21 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
               aria-label="Your question"
               value={question}
               disabled={busy}
-              placeholder={note ? "What’s the main idea?" : young ? "Search by topic" : "What would you like to learn?"}
+              placeholder={note ? "What’s the main idea?" : "What would you like to learn?"}
               onChange={(e) => edit(e.target.value)}
             />
             {!busy && <DictationButton onTranscript={(text) => edit(question + " " + text)} />}
           </div>
           {!result && typed && (
             <button type="submit" className="action" disabled={busy || typed.length === 1}>
-              {young ? "Search samples" : "Explore this question"}
+              Explore this question
               <ArrowRight />
             </button>
           )}
         </form>
         {!typed && !note && (
-          <Link className="action browse" to={young ? "/collection" : "/world#interests"}>
-            {young ? "Browse sample lessons" : "Choose your interests"} <ArrowRight />
+          <Link className="action browse" to="/world#interests">
+            Choose your interests <ArrowRight />
           </Link>
         )}
         {result && (
@@ -88,15 +94,15 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
             {!note &&
               (matching ? (
                 <button className="related" type="button" onClick={() => open(matching)}>
-                  <span className="eyebrow">{young ? "Sample lesson" : "Related lesson"}</span>
+                  <span className="eyebrow">Related lesson</span>
                   <h3>
                     {matching.title} <ArrowRight />
                   </h3>
                 </button>
               ) : (
-                <p>{young ? "No close match in the sample lessons." : "No close match in your lessons."}</p>
+                <p>No close match in your lessons.</p>
               ))}
-            {publicAllowed ? (
+            {canResearch ? (
               <>
                 <small>
                   {note
@@ -142,7 +148,7 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
                     <Compass /> Surprise me
                   </button>
                 )}
-                {!typed && !young && (
+                {!typed && (
                   <Link to="/sources" className="under">
                     <NotebookPen /> Bring a source
                   </Link>

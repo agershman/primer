@@ -194,13 +194,19 @@ it("limits file conversion attempts and rejects empty uploads", async () => {
   expect((await upload("paper.pdf", "application/pdf")).status).toBe(429);
   expect(toMarkdown).toHaveBeenCalledTimes(10);
 });
-it("keeps public inspection, private reads and conversion off for young readers", async () => {
-  await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
-  expect((await request("/inspect", { url })).status).toBe(403);
-  expect((await request("/accounts", account)).status).toBe(403);
-  expect((await upload("scan.png", "image/png")).status).toBe(403);
+it("keeps source controls owner-only regardless of reading audience", async () => {
+  const other = "other@example.com";
+  await request();
+  await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } }, other);
+  expect((await request("/inspect", { url }, other)).status).toBe(403);
+  expect((await request("/accounts", account, other)).status).toBe(403);
+  expect((await request("/import", new FormData(), other)).status).toBe(403);
   expect(outbound).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
+  await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
+  toMarkdown.mockResolvedValue({ format: "markdown", data: page });
+  expect((await upload("paper.pdf", "application/pdf")).data.text).toBe(page);
+  expect(toMarkdown).toHaveBeenCalledTimes(1);
 });
 
 it("bounds daily opt-ins per owner while allowing repeat requests", async () => {

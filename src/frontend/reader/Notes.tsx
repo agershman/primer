@@ -51,7 +51,7 @@ export function Notes({
           });
           clear();
           setMessage("Note added.");
-          setAddedToToday(purpose !== "reference" && s.audience !== "young");
+          setAddedToToday(purpose !== "reference");
           if (teach) navigate("/ask?note=" + id, { replace: !!hash });
           else if (hash || location.search) navigate("/sources", { replace: true });
         }}
@@ -83,7 +83,7 @@ export function Notes({
         <button type="submit" disabled={!text.trim() || s.notes.length >= 160} className="action">
           Add note <Plus />
         </button>
-        {canResearch && s.audience !== "young" && text.trim().length >= 80 && (
+        {canResearch && text.trim().length >= 80 && (
           <button type="submit" value="teach" disabled={s.notes.length >= 160} className="under">
             Save &amp; ask about this <ArrowRight />
           </button>
@@ -120,10 +120,10 @@ export function Notes({
             </a>
           )}
           <p>{n.text}</p>
-          {canResearch && s.audience !== "young" && n.text.length < 80 && (
+          {canResearch && n.text.length < 80 && (
             <small>To ask a question about a passage, add at least 80 characters.</small>
           )}
-          {canResearch && s.audience !== "young" && n.text.length >= 80 && (
+          {canResearch && n.text.length >= 80 && (
             <Link className="under" to={"/ask?note=" + n.id}>
               Ask about this passage <ArrowRight />
             </Link>

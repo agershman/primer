@@ -19,7 +19,7 @@ it("keeps active notes, new topics and manual connections distinct, even on the 
   };
   const choices = editionChoices(state, day, [source, { ...source, id: "disabled", enabled: false }], []);
   expect(choices.map((c) => c.id)).toEqual(["note:note", "interest:Music", "interest:Kites", "source:garden"]);
-  expect(editionChoices({ ...state, audience: "young" }, day, [source], [discovery])).toEqual([]);
+  expect(editionChoices({ ...state, audience: "young" }, day, [source], [discovery])).toEqual(choices);
 });
 it("ranks fresh excerpts using interests and strips metadata before submission", () => {
   const second = { ...source, id: "second", daily: true };

@@ -102,8 +102,15 @@ export type Lesson = z.infer<typeof lessonText> & {
   id: string;
   art: number;
   interest?: string;
+  audience?: Shelf["audience"];
   illustrated?: boolean;
-  dive?: { title: string; body: string; sources: { label: string; url: string }[]; diagram?: string[] };
+  dive?: {
+    audience?: Shelf["audience"];
+    title: string;
+    body: string;
+    sources: { label: string; url: string }[];
+    diagram?: string[];
+  };
   keywords: string;
   sources: { label: string; url: string }[];
   generated?: boolean;

@@ -12,7 +12,7 @@ import { illustrate } from "./editorial/art.js";
 import { anchorChoices, attribute, hasAnchor } from "./editorial/citations.js";
 import { researchEvidence } from "./editorial/evidence.js";
 import { articleFormat, formats } from "./editorial/formats.js";
-import { companionEditor, editor, prose, reviewer, writer } from "./editorial/prompts.js";
+import { audienceGuidance, companionEditor, editor, prose, reviewer, writer } from "./editorial/prompts.js";
 import { companionBrief, editProse } from "./editorial/prose.js";
 
 const spec = { model: READER_MODEL, provider: "workers-ai" as const, temperature: 0.12 };
@@ -66,11 +66,10 @@ export interface ResearchRequest {
   source?: Lesson["sources"][number];
 }
 export async function researchLesson(env: Env, request: ResearchRequest): Promise<Lesson> {
-  const { userId, id, question, audience, day, passage } = request;
+  const { userId, id, question, day, passage } = request;
   const db = env.DB;
   if (!researchReady(env))
     throw new ReaderError("Live research is unavailable. The illustrated collection is still open.");
-  if (audience === "young") throw new ReaderError("Young readers can explore the edited collection.");
   if (/https?:\/\/|@|\b\d{7,}\b/i.test(question))
     throw new ReaderError("Please use a public topic without personal details or links.");
   const budget = await readerUsage(db, userId, false);
@@ -89,7 +88,9 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
   const previous = parent ? { title: parent.title, article: parent.body } : undefined;
   try {
     const { state } = await readShelf(db, userId);
-    if (state.audience === "young") throw new ReaderError("Young readers can explore the edited collection.");
+    // Honor a young audience even if the job was submitted from a stale tab
+    // or the preference changed while the workflow waited in the queue.
+    const audience = request.audience === "young" ? "young" : state.audience;
     const topic = request.interest ?? (parent ? subjectOf(parent, state.interests) : undefined);
     const profile = learningProfile(state, topic && !passage ? await readLessons(db, userId) : [], topic);
     const client = llmClient(env);
@@ -140,7 +141,7 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
     } else {
       await mark("topics");
       const selection = await generate(
-        parent ? companionEditor : editor,
+        (parent ? companionEditor : editor) + audienceGuidance(audience, "plan"),
         { question, subject: topic, audience, profile, previous },
         plan,
         320,
@@ -233,7 +234,7 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
     await mark("verification");
     const citedNumbers = [...new Set(Array.from(draft.body.matchAll(/\[(\d+)\]/g), (m) => Number(m[1])))];
     const verdict = await generate(
-      reviewer,
+      reviewer + audienceGuidance(audience, "check"),
       {
         passages,
         question,
@@ -259,12 +260,18 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
       throw new ReaderError("The draft didn’t pass its source check. Try asking about a narrower idea.");
     await mark("publication");
     if (parent)
-      return await publishDive(db, userId, id, parent.id, { title: draft.title, ...cited, diagram: draft.diagram });
+      return await publishDive(db, userId, id, parent.id, {
+        audience,
+        title: draft.title,
+        ...cited,
+        diagram: draft.diagram,
+      });
     const lesson: Lesson = {
       ...draft,
       ...cited,
       id,
       date: day,
+      audience,
       origin: question,
       interest: topic,
       generated: true,
