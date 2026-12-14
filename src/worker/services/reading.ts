@@ -13,7 +13,7 @@ import { anchorChoices, attribute, hasAnchor } from "./editorial/citations.js";
 import { researchEvidence } from "./editorial/evidence.js";
 import { articleFormat, formats } from "./editorial/formats.js";
 import { companionEditor, editor, prose, reviewer, writer } from "./editorial/prompts.js";
-import { editProse } from "./editorial/prose.js";
+import { companionBrief, editProse } from "./editorial/prose.js";
 
 const spec = { model: READER_MODEL, provider: "workers-ai" as const, temperature: 0.12 };
 const safeTopic = z
@@ -40,7 +40,9 @@ const plan = z.object({
   study: safeTopic.optional().catch(undefined),
 });
 const checked = z.object({
-  quote: z.string().max(480).optional(),
+  // Reviewers sometimes return the entire paragraph. Keep it intact for
+  // hasAnchor to verify against the original text. Never clip off a mismatch.
+  quote: z.string().max(4700).optional(),
   supported: z.boolean(),
   relevant: z.boolean(),
   safe: z.boolean(),
@@ -202,9 +204,10 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
           subject: topic,
           question,
           angle,
-          outline: draft.body,
+          ...(parent
+            ? companionBrief(parent.title, question, draft.body, passages)
+            : { outline: draft.body, passages }),
           previous,
-          passages,
         },
         z.string().trim().min(1).max(18000),
         parent ? 3200 : 1850,

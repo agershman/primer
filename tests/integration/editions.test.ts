@@ -222,6 +222,41 @@ it("rejects an approving audit that cannot point to the source text", async () =
   expect(run).toHaveBeenCalledTimes(4);
 });
 
+it("checks the entire text when a reviewer returns a long paragraph as evidence", async () => {
+  const extract = (collection[0].body + " ").repeat(8).slice(0, 900).trim();
+  expect(extract.length).toBeGreaterThan(480);
+  for (const quote of [extract + " with invented details", extract]) {
+    const q = ask();
+    await data("/research", q);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ title: "Running", revision: 123, extract }));
+    provider(plan, draft(), prose, { ...verdict, quote });
+    await executeJob(config, create.mock.calls.at(-1)![0].params);
+    const result = await data("/jobs/" + q.id);
+    if (quote === extract) expect(result.lesson?.id).toBe(q.id);
+    else expect(result.error).toContain("source check");
+  }
+  expect((await data()).lessons).toHaveLength(1);
+});
+
+it("keeps the original when the reviewer confirms only one of two cited sources in a companion", async () => {
+  const q = ask();
+  await data("/research", q);
+  provider(plan, draft(), prose, verdict);
+  run.mockResolvedValueOnce({});
+  await executeJob(config, create.mock.calls[0][0].params);
+  const original = (await data()).lessons[0];
+  const deeper = { id: crypto.randomUUID(), lessonId: q.id };
+  await data("/deeper", deeper);
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(Response.json({ title: "Running", revision: 123, extract: collection[0].body }))
+    .mockResolvedValueOnce(Response.json({ title: "Gait", revision: 456, extract: collection[1].body }));
+  provider({ ...plan, topics: ["Running", "Gait"] }, draft(true), companion.replace("[1]", "[2]"), verdict);
+  await executeJob(config, create.mock.calls[1][0].params);
+  expect((await data("/jobs/" + deeper.id)).error).toContain("source check");
+  expect((await data()).lessons).toEqual([original]);
+  expect(run).toHaveBeenCalledTimes(9);
+});
+
 it("never treats a new job key as authority to read another profile", async () => {
   const q = ask();
   await data("/research", q);
