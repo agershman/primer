@@ -12,7 +12,7 @@ import { illustrate } from "./editorial/art.js";
 import { anchorChoices, attribute, hasAnchor } from "./editorial/citations.js";
 import { researchEvidence } from "./editorial/evidence.js";
 import { articleFormat, formats } from "./editorial/formats.js";
-import { editor, prose, reviewer, writer } from "./editorial/prompts.js";
+import { companionEditor, editor, prose, reviewer, writer } from "./editorial/prompts.js";
 import { editProse } from "./editorial/prose.js";
 
 const spec = { model: READER_MODEL, provider: "workers-ai" as const, temperature: 0.12 };
@@ -138,7 +138,7 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
     } else {
       await mark("topics");
       const selection = await generate(
-        editor,
+        parent ? companionEditor : editor,
         { question, subject: topic, audience, profile, previous },
         plan,
         320,
@@ -212,8 +212,8 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
       );
       draft.body = editProse(draft.body, parent?.body);
       if (
-        !parent &&
         angle &&
+        angle !== parent?.title &&
         angle.length >= 12 &&
         angle.length < 100 &&
         /^(how|what|when|why|where|which|who|can|does|is)\b/i.test(angle)

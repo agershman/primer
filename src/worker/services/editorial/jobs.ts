@@ -53,10 +53,11 @@ export async function deepen(
     parent: lesson,
     passage: lesson.passage,
     source: lesson.passage ? lesson.sources[0] : undefined,
-    question: ("Go beyond " + lesson.title + ". " + (lesson.origin ?? "Explain the evidence and limits.")).slice(
-      0,
-      480,
-    ),
+    // The original prompt may be a broad starter such as "one central idea".
+    // Continue the published piece, including older editions without a follow-up.
+    question:
+      lesson.followUp ??
+      "What mechanism explains the central result in “" + lesson.title + "”, and where does it break down?",
   });
 }
 

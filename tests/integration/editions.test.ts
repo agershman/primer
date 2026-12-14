@@ -114,7 +114,8 @@ it("resumes a job by key, isolates the payload, caches art and a companion, and 
   const key = create.mock.calls[0][0].params;
   expect(Object.keys(key).sort()).toEqual(["id", "userId"]);
   expect(await db.prepare("SELECT request FROM reader_jobs").first<string>("request")).not.toContain("Running");
-  provider(plan, draft(), prose, verdict);
+  const followUp = "Can runners improve their economy without changing speed?";
+  provider(plan, { ...draft(), followUp }, prose, verdict);
   run.mockResolvedValueOnce({ image: btoa(String.fromCharCode(255, 216) + "test") });
   await executeJob(config, key);
   const result = await data("/jobs/" + q.id);
@@ -126,12 +127,16 @@ it("resumes a job by key, isolates the payload, caches art and a companion, and 
   await executeJob(config, key);
   expect(run).toHaveBeenCalledTimes(5);
   const deeper = { id: crypto.randomUUID(), lessonId: q.id };
-  provider(plan, draft(true), companion, verdict);
+  const angle = "How do researchers measure running economy at a fixed pace?";
+  provider({ ...plan, angle }, draft(true), companion, verdict);
   expect((await data("/deeper", deeper)).job).toBe(deeper.id);
   await executeJob(config, create.mock.calls[1][0].params);
   expect((await data()).lessons).toHaveLength(1);
   const parent = (await data("/jobs/" + deeper.id)).lesson;
-  expect(parent?.dive?.title).toBe("A closer look");
+  const planning = JSON.parse(run.mock.calls[5][1].messages[1].content);
+  expect(planning.question).toBe(followUp);
+  expect(planning.previous.article).toBe(result.lesson?.body);
+  expect(parent?.dive?.title).toBe(angle);
   expect(parent?.body).toBe(result.lesson?.body);
   expect((await data("/deeper", { ...deeper, id: crypto.randomUUID() })).lesson?.dive).toEqual(parent?.dive);
   expect(create).toHaveBeenCalledTimes(2);
@@ -155,6 +160,7 @@ it("keeps a saved passage out of public search and art, even for a companion", a
   expect((await data("/deeper", q)).job).toBe(q.id);
   provider(draft(true), companion, verdict);
   await executeJob(config, create.mock.calls[1][0].params);
+  expect(JSON.parse(run.mock.calls[2][1].messages[1].content).question).toContain("Running economy");
   expect((await data("/jobs/" + q.id)).lesson?.dive?.title).toBe("A closer look");
   expect(run).toHaveBeenCalledTimes(5);
   expect(fetch).not.toHaveBeenCalled();
