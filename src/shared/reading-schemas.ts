@@ -72,6 +72,7 @@ export type ReaderData = {
   revision: number;
   lessons: Lesson[];
   canResearch: boolean;
+  aiPaused?: boolean;
   canManageSources: boolean;
   canConnect?: boolean;
   discoveries?: Discovery[];

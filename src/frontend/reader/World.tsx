@@ -14,12 +14,14 @@ export function World({
   trails,
   canResearch,
   canManageSources,
+  onPaused,
 }: {
   state: Shelf;
   update: Update;
   today: string;
   trails: string[];
   canResearch: boolean;
+  onPaused: (paused: boolean) => void;
   canManageSources: boolean;
 }) {
   const [interest, setInterest] = useState("");
@@ -40,6 +42,11 @@ export function World({
       <div className="eyebrow">Your reading life</div>
       <h1>Your world</h1>
       <p>Choose what you’d like to learn and how you like to read.</p>
+      {canResearch && canManageSources && (
+        <a href="#ai-usage" className="under">
+          AI usage and controls
+        </a>
+      )}
       <Link className="teaser" to="/sources">
         <div>
           <span className="eyebrow">
@@ -141,7 +148,7 @@ export function World({
           </Link>
         </section>
       )}
-      {s.audience !== "young" && canResearch && <Usage />}
+      {canResearch && (s.audience !== "young" || canManageSources) && <Usage onPaused={onPaused} />}
     </main>
   );
 }

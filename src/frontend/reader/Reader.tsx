@@ -27,7 +27,7 @@ const tabs = [
 ] as const;
 
 export function Reader() {
-  const { data, update, include, error, pending, refreshDaily } = useShelf();
+  const { data, update, include, error, pending, refreshDaily, setAiPaused } = useShelf();
   const navigate = useNavigate();
   const { pathname, hash, search } = useLocation();
   const path = pathname.replace(/\/+$/, "").toLowerCase() || "/";
@@ -51,12 +51,12 @@ export function Reader() {
     };
   }, []);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (path !== "/world" || hash !== "#ai-usage") window.scrollTo(0, 0);
     document.title =
       path === "/"
         ? "Primer"
         : (path.startsWith("/read/") ? "Read" : path[1].toUpperCase() + path.slice(2)) + " · Primer";
-  }, [path]);
+  }, [path, hash]);
   const recent =
     state &&
     Object.entries(state.history)
@@ -130,7 +130,7 @@ export function Reader() {
           key={search}
           state={s}
           lessons={lessons}
-          canResearch={!!data?.canResearch}
+          canResearch={!!data?.canResearch && !data.aiPaused}
           open={open}
           surprise={surprise}
         />
@@ -145,12 +145,13 @@ export function Reader() {
           state={s}
           today={today}
           update={update}
-          canResearch={!!data?.canResearch}
+          canResearch={!!data?.canResearch && !data.aiPaused}
         />
       );
     if (path === "/world")
       return (
         <World
+          onPaused={setAiPaused}
           canManageSources={!!data?.canManageSources}
           canResearch={data?.canResearch ?? false}
           state={s}

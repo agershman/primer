@@ -41,7 +41,17 @@ Keep this secret across deployments. Replacing it without re-encrypting records 
 
 ## Runtime and privacy
 
-The collection and daily selection use no model. Setting `ENABLE_READER_AI = "false"` disables reader research and server file conversion. Text imports stay local until saved. Cloudflare converts supported documents, Gemma reads photos and Whisper transcribes audio. File conversion attempts are limited separately from research. Image and audio inference contribute to the in-app estimate. Generation uses Llama 3.3 70B Fast through Workers AI. The same model reviews drafts in a separate call. A request consumes one of ten daily attempts even when a source check fails. Concurrent jobs can finish after the estimated monthly threshold. This threshold is an application check, not a Cloudflare billing limit. Narration uses Cloudflare audio with browser speech as a fallback. A browser or device may use a network speech service for dictation or playback.
+The private deployment is designed to stay on Workers Free. Keep the account on Free and check the active subscription before each release. A plan change for a different app in the same account can affect Primer. The in-app budget does not set Cloudflare billing policy or cap other workloads.
+
+### Spending safeguards
+
+- Apply `0013_reader_budget.sql` before this Worker. Set `BUDGET_CAP_MONTHLY = "5"` for new accounts. The reader enforces a $5 ceiling even for an older settings row with a higher value. Existing lower limits, including zero, take precedence.
+- **Your world → AI usage and controls → Pause cloud AI** is the owner’s immediate stop for new calls. It persists independently of the numeric limit. Setting `ENABLE_READER_AI = "false"` and redeploying also disables research, cloud narration and server file conversion. A request admitted before a pause can finish. Check the saved pause state after a deployment. Resuming does not reset usage.
+- The personal Worker permits ten starts per UTC day in each category of research, server conversion and narration. This is separate from Cloudflare’s account-wide allowance. A rejected or failed attempt can consume a daily slot. See [budget enforcement](architecture.md#reader-budget) for metering and fallback behavior.
+- Verify with `bun run vitest run tests/integration/reader-budget.test.ts` and `bun run test:e2e`. On a private install, verify the current limit in **Your world**. To check a pause, verify that a fresh session can read the collection while a new cloud request is refused. Leave the reader in its intended state.
+- Text imports stay local until saved. Cloudflare converts documents, Gemma reads photos, Whisper transcribes recordings, Aura narrates and Llama 3.3 70B Fast writes and reviews lessons. Browser dictation and speech fallback may use a network service chosen by the device.
+
+### Stored material and schedules
 
 Research stores lessons, their originating questions and selected source material in D1. Removing a note does not erase a copy already included in a lesson. The shelf returns the most recent 500 generated lessons. Time limits on notes affect recommendations only. Avoid importing material you cannot share with the configured services. An audience setting changes the reading experience and provides no account isolation.
 

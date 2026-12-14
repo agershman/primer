@@ -51,6 +51,7 @@ export class WorkersAdapter implements LLMClient {
         content: [{ type: "text", text }],
         stopReason: "end_turn",
         usage: {
+          ...(raw.usage?.prompt_tokens == null || raw.usage?.completion_tokens == null ? { estimated: true } : {}),
           inputTokens: raw.usage?.prompt_tokens ?? Math.ceil(JSON.stringify(input).length / 4),
           outputTokens: raw.usage?.completion_tokens ?? Math.ceil(text.length / 4),
         },

@@ -76,7 +76,7 @@ export function FilePicker({ fileInput, camera, shared, canConvert, text, busy, 
     } catch (e) {
       setError(
         String(e).includes("429")
-          ? "Import limit reached. Try a pasted excerpt."
+          ? "Cloud AI is paused or at its limit. You can paste an excerpt."
           : "Couldn’t read that file. For scans, try a clear photo of one page.",
       );
     } finally {

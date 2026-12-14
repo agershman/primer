@@ -14,6 +14,9 @@ The single-host Worker mounts the reader and health endpoints. The briefing refe
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` | `/api/reader/usage` | Estimated UTC monthly spend including holds, pause state, limits and daily narration count |
+| `PATCH` | `/api/reader/usage` | Owner sets either `paused` or a dollar `limit` from 0 to 5. Returns refreshed usage |
+| `GET` | `/api/reader/audio/:id` | Narrate one lesson. Returns 429 for a pause or insufficient daily or monthly allowance |
 | `GET` | `/api/reader/sources` | List permitted publications and accounts without credentials |
 | `POST` | `/api/reader/inspect` | Preview a public page and find a feed without subscribing |
 | `POST` | `/api/reader/import` | Convert multipart field `file` to a transient draft. Read the streamed JSON to completion |

@@ -73,11 +73,11 @@ export function saveWatch(db: D1Database, user: string, watch: Watch, snapshot: 
     .bind(snapshot, Number(!snapshot), user, watch.source_id, watch.generation)
     .run();
 }
-export async function claimImport(db: D1Database, user: string, day: string) {
+export async function claimImport(db: D1Database, user: string) {
   const result = await db
-    .prepare(`INSERT INTO reader_imports(user_id,day) VALUES (?,?) ON CONFLICT(user_id,day)
+    .prepare(`INSERT INTO reader_imports(user_id,day) VALUES (?,date('now')) ON CONFLICT(user_id,day)
  DO UPDATE SET attempts=attempts+1 WHERE attempts<10`)
-    .bind(user, day)
+    .bind(user)
     .run();
   return result.meta.changes > 0;
 }

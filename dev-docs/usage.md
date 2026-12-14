@@ -55,4 +55,10 @@ In **Your world**, choose interests and a starting depth. You can change the dep
 
 Bookmark a lesson to find it in **Saved**. At the end, try the recall question before revealing the answer. Choose **Try tomorrow** or **I remembered**. **Review** shows what’s due. **Your world** includes your review progress and, when research is available, the monthly usage estimate.
 
-The monthly limit pauses new model requests when estimated usage reaches it. This estimate excludes free allowances and can differ from a bill. Reading the existing collection, choosing interests and reviewing saved lessons require no model calls.
+## Pause cloud AI or lower the monthly limit
+
+Open **Your world → AI usage and controls**. **Pause cloud AI** blocks new research, cloud narration and server file conversions across devices for this reader. An accepted call can finish. **Resume cloud AI** restores access with the same limits. Saving a new amount never resumes a paused reader. The existing collection, notes, saved lessons, reviews and model-free daily source checks still work. The browser can use its own speech service for dictation or playback.
+
+The owner can set a monthly limit between $0 and $5. Primer counts estimated costs before any free allowance. The display includes funds reserved for active requests and requests whose final usage was unavailable. These are internal estimates, so they can differ from your invoice. If there is too little left for the next call, Primer stops before sending it.
+
+Each UTC day allows up to ten research attempts, ten server file conversions and ten cloud narration starts. A failed or interrupted attempt can still count. The daily counters reset at midnight UTC. The monthly estimate starts over on the first day of the month at midnight UTC.

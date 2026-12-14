@@ -49,6 +49,9 @@ export function useShelf() {
       window.clearInterval(timer);
     };
   }, [refreshDaily]);
+  const setAiPaused = useCallback((aiPaused: boolean) => {
+    setData((prev) => (prev && prev.aiPaused !== aiPaused ? { ...prev, aiPaused } : prev));
+  }, []);
   const update = useCallback<Update>((changes) => {
     if (!current.current) return;
     const state = { ...current.current, ...changes };
@@ -82,5 +85,5 @@ export function useShelf() {
   function include(lesson: Lesson) {
     setData((prev) => prev && { ...prev, lessons: [lesson, ...prev.lessons.filter((l) => l.id !== lesson.id)] });
   }
-  return { data, update, include, error, pending, refreshDaily };
+  return { data, update, include, error, pending, refreshDaily, setAiPaused };
 }

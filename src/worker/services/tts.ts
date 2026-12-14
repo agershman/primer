@@ -87,7 +87,7 @@ export interface TtsRecordingContext {
   ctx?: { waitUntil(promise: Promise<unknown>): void };
 }
 
-function audioCostUsd(model: TtsModel, chars: number): number {
+export function audioCostUsd(model: TtsModel, chars: number): number {
   return (chars / 1000) * model.costPer1kChars;
 }
 

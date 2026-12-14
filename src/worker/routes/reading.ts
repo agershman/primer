@@ -4,11 +4,11 @@ import { collection } from "../../shared/collection.js";
 import { exploreInput, type Lesson, updateShelf } from "../../shared/reading-schemas.js";
 import { parseBody } from "../../shared/schemas.js";
 import { createNotification, transitionNotification } from "../db/notifications-queries.js";
-import { isBudgetExceeded } from "../db/queries.js";
+import { readerPaused, reserveReaderCall } from "../db/reader-budget.js";
 import { readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
 import { ReaderError, researchLesson, researchReady } from "../services/reading.js";
 import { dailyPicks } from "../services/sources/daily.js";
-import { generateTtsResponse, resolveTtsModel } from "../services/tts.js";
+import { audioCostUsd, generateTtsResponse, resolveTtsModel } from "../services/tts.js";
 import type { Env, UserContext } from "../types.js";
 import { userToday } from "../util/time.js";
 
@@ -22,6 +22,7 @@ readingRoutes.get("/reader", async (c) => {
     discoveries: shelf.state.audience === "young" ? [] : await dailyPicks(c.env, user),
     lessons,
     canResearch: researchReady(c.env),
+    aiPaused: await readerPaused(c.env.DB, user.userId),
     canManageSources: user.isAdmin,
     canConnect: user.isAdmin && !!c.env.READER_VAULT_KEY,
   });
@@ -73,7 +74,6 @@ readingRoutes.post("/reader/research", async (c) => {
         question,
         audience,
         day: userToday(user.timezone),
-        cap: user.settings.budgetCapMonthly ?? 20,
         passage,
         source: note?.source,
       });
@@ -101,13 +101,20 @@ readingRoutes.post("/reader/research", async (c) => {
   });
 });
 readingRoutes.get("/reader/audio/:id", async (c) => {
+  // A resource probe or cross-site embed must never start billable work.
+  if (
+    c.req.method !== "GET" ||
+    c.req.header("sec-fetch-site") === "cross-site" ||
+    c.req.header("purpose") === "prefetch" ||
+    c.req.header("sec-purpose")?.includes("prefetch")
+  )
+    return c.body(null, 403);
   const user = c.get("user");
   const db = c.env.DB;
   const id = c.req.param("id");
   const lesson = collection.find((l) => l.id === id) ?? (await readLesson(db, user.userId, id));
   if (!lesson) return c.json({ error: "Lesson unavailable" }, 404);
-  if (!c.env.AI || (await isBudgetExceeded(db, user.userId, user.settings.budgetCapMonthly ?? 20)))
-    return c.json({ error: "Narration paused" }, 429);
+  if (!researchReady(c.env)) return c.json({ error: "Narration paused" }, 429);
   const mode = c.req.query("level");
   const text = [
     lesson.title,
@@ -118,10 +125,15 @@ readingRoutes.get("/reader/audio/:id", async (c) => {
   ]
     .filter(Boolean)
     .join(". ");
-  return generateTtsResponse(c.env, text, resolveTtsModel(user, "aura-asteria"), {
-    db,
-    userId: user.userId,
+  const model = resolveTtsModel(user, "aura-asteria");
+  const admitted = await reserveReaderCall(c.env, user.userId, {
     operation: "reader_audio",
-    ctx: c.executionCtx,
+    model: model.id,
+    characters: text.length,
+    speaker: model.speaker ?? null,
+    costUsd: audioCostUsd(model, text.length),
   });
+  if (!admitted) return c.json({ error: "Cloud narration is paused or at its limit." }, 429);
+  // The admission row already records the full text. Do not record it twice.
+  return generateTtsResponse(c.env, text, model);
 });

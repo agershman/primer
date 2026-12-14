@@ -629,6 +629,28 @@
   display: inline-block;
   vertical-align: middle;
 }
+.edition .usage {
+  scroll-margin: 24px;
+}
+.edition .usage .spread h2 {
+  margin: 0;
+}
+.edition .budget-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  background: var(--wash);
+  border-left: 2px solid var(--brass);
+  padding: 14px 18px;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.edition .budget-summary small,
+.edition .usage > small {
+  display: block;
+  margin-top: 5px;
+  line-height: 1.4;
+}
 .edition .usage input {
   max-width: 10em;
 }

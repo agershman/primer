@@ -35,9 +35,18 @@
 
 1. The browser searches the available lessons. Choosing one consumes no AI quota.
 2. For a new lesson the reader explicitly chooses public research or a saved passage. The API validates the audience and reads a selected note only for its owner. A missing note stops the request.
-3. The service reserves a request ID for the user and local day before inference. Public requests use topic titles to retrieve reference text. Passage requests skip public lookup entirely.
+3. The service reserves a request ID for the user and UTC day before inference. Public requests use topic titles to retrieve reference text. Passage requests skip public lookup entirely.
 4. The writer returns structured text. A separate verification call checks support, relevance and suitability. Invalid output or an unknown source index ends the attempt without publishing. Both calls use the same model, which can repeat an error.
 5. D1 writes the lesson and ready state together. The response streams whitespace until the final JSON. The notification records the outcome if the browser disconnects. Reopen Trails to see saved results.
+
+### Reader budget
+
+`worker/db/reader-budget.ts` owns admission. Before any cloud inference or server conversion, call `reserveReaderCall`. The deployment switch must be on. One conditional D1 insert checks the current user’s pause, saved amount, $5 ceiling, existing spend and applicable narration count. Calculations use integer microdollars. Existing usage rows and unresolved reservations both count. Do not dispatch work on a refused or failed insert.
+
+- Each research stage reserves the catalog context cost plus its output allowance. A pause between stages prevents subsequent inference. Research IDs and import attempts have separate atomic daily counters. UTC quota dates come from D1, while lesson dates follow the reader’s timezone.
+- Narration charges the entire text at admission and counts one start even when the adapter splits the text. Do not pass a second recording context. The browser can fall back to speech synthesis when cloud narration is unavailable.
+- Image input uses the model context ceiling. Audio reserves at least ten minutes, or the file length estimated at 1 kbit/s if longer. This is a conservative estimate because compressed size cannot prove duration. Document extraction holds $0.001 until successful conversion, with embedded image inference disabled.
+- A confirmed meter replaces its own hold once. An unknown result, timeout, missing meter or failed write leaves the hold in the original month. A late receipt keeps its original UTC timestamp. A provider reporting more than estimated is recorded in full. The limit controls admissions to the reader, not the provider invoice.
 
 ### Persistence and failure cases
 

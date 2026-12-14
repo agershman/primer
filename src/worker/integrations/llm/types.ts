@@ -47,6 +47,8 @@ export interface ModelSpec {
 export interface NormalizedUsage {
   inputTokens: number;
   outputTokens: number;
+  /** Set when a provider omitted its meter and these counts are approximations. */
+  estimated?: boolean;
   reasoningTokens?: number;
   cacheReadTokens?: number;
   cacheWriteTokens?: number;

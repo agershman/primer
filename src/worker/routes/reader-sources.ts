@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { stream } from "hono/streaming";
 import { z } from "zod";
-import { fileLimit, isSourceLink, type ReaderUsage } from "../../shared/reader-sources.js";
+import { fileLimit, isSourceLink } from "../../shared/reader-sources.js";
 import { parseBody } from "../../shared/schemas.js";
 import { services } from "../../shared/source-catalog.js";
-import { getMonthlySpend, isBudgetExceeded } from "../db/queries.js";
+import { readerMonthlyMaximum, readerUsage, reserveReaderCall, setReaderPause } from "../db/reader-budget.js";
 import { addAccount, changeAccount, claimImport, removeWatch, watch } from "../db/reader-sources.js";
 import { readShelf, saveReadingLimit, setConnection } from "../db/reading.js";
 import { createSourceInstance, deleteSourceInstance, updateSourceInstance } from "../db/source-instance-queries.js";
@@ -12,11 +12,10 @@ import { accountExcerpts } from "../integrations/reader-accounts.js";
 import { requireAdmin } from "../middleware/require-admin.js";
 import { listSources, previewSource } from "../services/reader-sources.js";
 import { researchReady } from "../services/reading.js";
-import { extractFile } from "../services/sources/import.js";
+import { prepareImport } from "../services/sources/import.js";
 import { inspectLink } from "../services/sources/public-link.js";
 import { seal } from "../services/sources/vault.js";
 import type { Env, UserContext } from "../types.js";
-import { userToday } from "../util/time.js";
 
 type AppEnv = { Bindings: Env; Variables: { user: UserContext } };
 export const readerSourcesRoutes = new Hono<AppEnv>();
@@ -24,22 +23,23 @@ export const readerSourcesRoutes = new Hono<AppEnv>();
 const publication = z
   .object({ url: z.string().trim().refine(isSourceLink), label: z.string().trim().max(100).optional() })
   .strict();
-const usageLimit = z.object({ limit: z.number().nonnegative() }).strict();
+const usageLimit = z.union([
+  z.object({ limit: z.number().nonnegative().max(readerMonthlyMaximum).multipleOf(0.01) }).strict(),
+  z.object({ paused: z.boolean() }).strict(),
+]);
 const toggle = z.object({ enabled: z.boolean() }).strict();
 
 readerSourcesRoutes.get("/reader/usage", async (c) => {
   const user = c.get("user");
-  return c.json({
-    estimated: await getMonthlySpend(c.env.DB, user.userId),
-    limit: user.settings.budgetCapMonthly ?? 20,
-    canManage: user.isAdmin,
-  } satisfies ReaderUsage);
+  return c.json(await readerUsage(c.env.DB, user.userId, user.isAdmin));
 });
 readerSourcesRoutes.patch("/reader/usage", requireAdmin, async (c) => {
   const input = await parseBody(c.req.raw, usageLimit);
   if (!input.ok) return c.json(input.error, 400);
-  await saveReadingLimit(c.env.DB, c.get("user").userId, input.data.limit);
-  return c.json({ ok: true });
+  const user = c.get("user");
+  if ("paused" in input.data) await setReaderPause(c.env.DB, user.userId, input.data.paused);
+  else await saveReadingLimit(c.env.DB, user.userId, input.data.limit);
+  return c.json(await readerUsage(c.env.DB, user.userId, user.isAdmin));
 });
 readerSourcesRoutes.patch("/reader/connections/:id", requireAdmin, async (c) => {
   const input = await parseBody(c.req.raw, toggle);
@@ -178,14 +178,17 @@ readerSourcesRoutes.post("/reader/import", requireAdmin, async (c) => {
   const file = form?.get("file");
   if (!file || typeof file === "string" || file.size === 0 || file.size > fileLimit)
     return c.json({ error: "Choose a file up to 8 MB." }, 400);
-  if (
-    (await isBudgetExceeded(c.env.DB, user.userId, user.settings.budgetCapMonthly ?? 20)) ||
-    !(await claimImport(c.env.DB, user.userId, userToday(user.timezone)))
-  )
-    return c.json({ error: "Import limit reached." }, 429);
+  const job = prepareImport(file);
+  if (!job) return c.json({ error: "Unsupported file." }, 400);
+  const budget = await readerUsage(c.env.DB, user.userId, false);
+  if (budget.paused || budget.estimated >= budget.limit || !(await claimImport(c.env.DB, user.userId)))
+    return c.json({ error: "Import limit reached or cloud AI paused." }, 429);
+  const hold = await reserveReaderCall(c.env, user.userId, job.charge);
+  if (!hold) return c.json({ error: "Cloud AI is paused or the file would exceed the monthly limit." }, 429);
   // Stream keepalives while large files convert. A disconnected browser loses the
   // draft by design. Never store private uploads or drafts in notification rows.
-  const conversion = extractFile(c.env, user.userId, file)
+  const conversion = job
+    .convert(c.env, hold)
     .then((result) => {
       const text = result.trim();
       return { text: text.slice(0, 80000), truncated: text.length > 80000 };

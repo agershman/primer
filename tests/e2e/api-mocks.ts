@@ -7,11 +7,28 @@ type Replies = Record<string, unknown>;
 // Record every API call, including requests without a fixture. Unexpected routes
 // fail closed instead of silently exercising an external service.
 export async function mockApi(page: Page, overrides: Replies = {}) {
+  const usage = {
+    estimated: 0.012,
+    limit: 5,
+    maximum: 5,
+    held: 0,
+    paused: false,
+    narrations: 1,
+    narrationLimit: 10,
+    canManage: true,
+  };
   const replies: Replies = {
-    "/api/reader": { state: emptyShelf, revision: 0, lessons: [], canResearch: true, canManageSources: true, canConnect: true },
+    "/api/reader": {
+      state: emptyShelf,
+      revision: 0,
+      lessons: [],
+      canResearch: true,
+      canManageSources: true,
+      canConnect: true,
+    },
     "/api/reader/daily": [],
     "/api/reader/state": { revision: 1 },
-    "/api/reader/usage": { estimated: 0.012, limit: 10, canManage: true },
+    "/api/reader/usage": (body: object, method: string) => (method === "PATCH" ? Object.assign(usage, body) : usage),
     "/api/reader/sources": { sources: [], canManage: true },
     ...overrides,
   };

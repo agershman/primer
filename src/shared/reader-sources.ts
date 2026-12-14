@@ -9,7 +9,16 @@ export interface ReadingSource {
 }
 export type SourceList = { canManage: boolean; sources: ReadingSource[]; accountsEnabled?: boolean };
 export type Excerpt = { title: string; text: string; url?: string };
-export type ReaderUsage = { canManage: boolean; estimated: number; limit: number };
+export type ReaderUsage = {
+  canManage: boolean;
+  estimated: number;
+  held: number;
+  limit: number;
+  maximum: number;
+  paused: boolean;
+  narrations: number;
+  narrationLimit: number;
+};
 
 // Validate both incoming feed URLs and outbound attribution links.
 export function isSourceLink(raw: string) {

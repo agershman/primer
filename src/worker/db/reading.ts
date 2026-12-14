@@ -36,12 +36,12 @@ export async function saveShelf(db: D1Database, userId: string, revision: number
           .run();
   return result.meta.changes > 0;
 }
-export async function claimResearch(db: D1Database, userId: string, id: string, day: string) {
+export async function claimResearch(db: D1Database, userId: string, id: string) {
   const claimed = await db
     .prepare(
-      "INSERT OR IGNORE INTO reading_requests(user_id,id,day,status) SELECT ?,?,?,'working' WHERE (SELECT count(*) FROM reading_requests WHERE user_id=? AND day=?) < 10",
+      "INSERT OR IGNORE INTO reading_requests(user_id,id,day,status) SELECT ?,?,date('now'),'working' WHERE (SELECT count(*) FROM reading_requests WHERE user_id=? AND day=date('now')) < 10",
     )
-    .bind(userId, id, day, userId, day)
+    .bind(userId, id, userId)
     .run();
   return claimed.meta.changes > 0;
 }

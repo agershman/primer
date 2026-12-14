@@ -20,7 +20,7 @@ Open [localhost:5180](http://localhost:5180). The local Worker uses a test ident
 | --- | --- | --- |
 | Today and Ask | Suggest a published lesson or offer a separate research action | `/` and `/ask` |
 | Trails, Review and Saved | Explore a subject, practice recall and keep a reading list | `/trails`, `/review`, `/saved` |
-| Your world | Choose interests, reading depth and audience. See review progress and manage the monthly AI limit | `/world` |
+| Your world | Choose interests, reading depth and audience. Pause cloud AI, review narration counts and lower the $5 monthly estimate limit | `/world` |
 | Your sources | Paste a link, import a file, follow a publication or connect an account | `/sources` and [reading guide](dev-docs/usage.md) |
 
 A private note can influence the daily selection through local word matching. Choose **Read link & find updates** to inspect a public page. Review a passage, save it and choose **Ask about this passage**. A generated lesson retains a copy of that passage. Public research sends a question to Cloudflare AI and looks up suggested article titles on English Wikipedia. A second model call checks the draft against the retrieved text. This can still miss mistakes. Inspect **How do we know?** for the evidence.
