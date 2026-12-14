@@ -174,7 +174,7 @@ it("bounds failed research and declines when no references are found", async () 
     expect(reply.data.error).toContain("reference material");
   }
   const last = await request<{ error: string }>("/research", inputs());
-  expect(last.data.error).toMatch(/ten research requests/);
+  expect(last.data.error).toMatch(/10 research attempts today.*00:00 UTC/);
   expect(run).toHaveBeenCalledTimes(10);
   expect((await request()).data.lessons).toHaveLength(0);
 });
@@ -593,7 +593,7 @@ it("never retries or publishes an unreadable draft even in JSON mode", async () 
   answers({ appropriate: true, topics: ["Shutter speed"] });
   run.mockResolvedValueOnce({ response: '{"title":"A shutter" "body":"missing comma"}' });
   const result = await request<{ error: string }>("/research", inputs());
-  expect(result.data.error).toContain("couldn’t be confirmed");
+  expect(result.data.error).toContain("couldn’t finish writing");
   expect(run).toHaveBeenCalledTimes(2);
   expect((await request()).data.lessons).toEqual([]);
 });

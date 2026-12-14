@@ -2,34 +2,25 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import type { ReaderUsage } from "../../shared/reader-sources";
-import { apiGet, apiPatch } from "../utils/api";
+import { apiPatch } from "../utils/api";
+import { localReset } from "./useReaderBudget";
+import { useResearch } from "./useResearch";
 
-type Props = { onPaused: (paused: boolean) => void };
-export function Usage({ onPaused }: Props) {
-  const [data, setData] = useState<ReaderUsage>();
+export function Usage() {
+  const {
+    budget: { usage: data, stale, refresh, update, block },
+  } = useResearch();
   const [error, setError] = useState("");
   const ready = !!data;
   const { hash } = useLocation();
   useEffect(() => {
-    if ((ready || error) && hash === "#ai-usage") document.getElementById("ai-usage")?.scrollIntoView();
-  }, [ready, hash, error]);
+    if ((ready || stale || error) && hash === "#ai-usage") document.getElementById("ai-usage")?.scrollIntoView();
+  }, [ready, hash, error, stale]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
-    let active = true;
-    apiGet<ReaderUsage>("/reader/usage")
-      .then((result) => {
-        if (!active) return;
-        setData(result);
-        onPaused(result.paused);
-      })
-      .catch(() => {
-        if (active) setError("Couldn’t load this month’s estimate. Reload to check the current limits.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [onPaused]);
+    void refresh();
+  }, [refresh]);
 
   async function change(patch: { paused: boolean } | { limit: number }) {
     setSaving(true);
@@ -37,8 +28,7 @@ export function Usage({ onPaused }: Props) {
     setError("");
     try {
       const result = await apiPatch<ReaderUsage>("/reader/usage", patch);
-      setData(result);
-      onPaused(result.paused);
+      update(result);
       setMessage(
         "limit" in patch
           ? "Monthly limit saved."
@@ -72,13 +62,7 @@ export function Usage({ onPaused }: Props) {
       </div>
       {data && (
         <>
-          <p>
-            {data.paused
-              ? "Cloud AI is paused. You can still read, take notes and review."
-              : data.estimated >= data.limit
-                ? "Your monthly limit has been reached. You can still read, take notes and review."
-                : "Pause new research, cloud narration and file conversions. Requests in progress may finish."}
-          </p>
+          <p>{block ?? "Cloud AI is on. You can pause new requests here."}</p>
           <div className="budget-summary">
             <div>
               <strong>
@@ -94,21 +78,22 @@ export function Usage({ onPaused }: Props) {
             </div>
           </div>
           <p>
-            {data.research} of {data.researchLimit} research attempts used today. Manual and scheduled lessons share
-            this limit. It resets at 00:00 UTC.
+            {data.research} of {data.researchLimit} research attempts used today.{" "}
+            {data.researchFailed > 0 && <>{data.researchFailed} failed. </>}
+            Manual, scheduled and deeper lessons count, even when they fail.
           </p>
           {data.neuronLimit && (
             <small>
-              About {data.neurons?.toLocaleString()} of {data.neuronLimit.toLocaleString()} AI neurons allocated today.
-              Lessons, deeper reading, art, narration and imports share this allowance.
+              Primer estimates {data.neurons?.toLocaleString()} of {data.neuronLimit.toLocaleString()} AI neurons used
+              today. Cloudflare also counts activity outside Primer toward the account’s free allowance.
             </small>
           )}
           {data.held > 0 && (
             <small>Includes ${data.held.toFixed(3)} reserved for requests in progress or missing usage reports.</small>
           )}
           <small>
-            Primer reserves costs before each request. Estimates exclude free allowances. Daily limits reset at midnight
-            UTC and the monthly limit resets on the first.
+            Daily limits reset on {localReset(data)}. The monthly limit resets on the first (UTC). The estimate includes
+            free usage. It isn’t a bill.
           </small>
           {data.canManage && (
             <form
@@ -140,6 +125,14 @@ export function Usage({ onPaused }: Props) {
         </>
       )}
       <small role="status">{message}</small>
+      {stale && (
+        <p role="alert">
+          Couldn’t refresh usage.{" "}
+          <button type="button" className="under" onClick={() => void refresh()}>
+            Try again
+          </button>
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
     </section>
   );

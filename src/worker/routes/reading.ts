@@ -11,7 +11,7 @@ import {
 } from "../../shared/reading-schemas.js";
 import { parseBody } from "../../shared/schemas.js";
 import { createNotification, transitionNotification } from "../db/notifications-queries.js";
-import { readerPaused, reserveReaderCall } from "../db/reader-budget.js";
+import { readerUsage, reserveReaderCall } from "../db/reader-budget.js";
 import { activeJob, jobStatus } from "../db/reader-jobs.js";
 import { clearGeneratedLessons, readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
 import { requireAdmin } from "../middleware/require-admin.js";
@@ -34,14 +34,19 @@ async function sourceUpdates(env: Env, user: UserContext) {
 export const readingRoutes = new Hono<AppEnv>();
 readingRoutes.get("/reader", async (c) => {
   const user = c.get("user");
-  const [shelf, lessons] = await Promise.all([readShelf(c.env.DB, user.userId), readLessons(c.env.DB, user.userId)]);
+  const [shelf, lessons, usage] = await Promise.all([
+    readShelf(c.env.DB, user.userId),
+    readLessons(c.env.DB, user.userId),
+    readerUsage(c.env.DB, user.userId, user.isAdmin),
+  ]);
   return c.json({
     ...shelf,
     ...(await sourceUpdates(c.env, user)),
     lessons,
     activeJob: c.env.READER_WORKFLOW ? await activeJob(c.env.DB, user.userId) : undefined,
     canResearch: researchReady(c.env),
-    aiPaused: await readerPaused(c.env.DB, user.userId),
+    aiPaused: usage.paused,
+    usage,
     canManageSources: user.isAdmin,
     canConnect: user.isAdmin && !!c.env.READER_VAULT_KEY,
   });

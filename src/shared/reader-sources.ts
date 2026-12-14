@@ -19,6 +19,9 @@ export type ReaderUsage = {
   neuronLimit?: number;
   paused: boolean;
   research: number;
+  researchFailed: number;
+  cloudflareLimited: boolean;
+  resetsAt: string;
   researchLimit: number;
   narrations: number;
   narrationLimit: number;

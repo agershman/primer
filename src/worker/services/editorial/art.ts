@@ -1,5 +1,6 @@
 import type { Lesson } from "../../../shared/reading.js";
 import { reserveReaderCall } from "../../db/reader-budget.js";
+import { WorkersAiError, workersInference } from "../../integrations/workers-ai.js";
 import type { Env } from "../../types.js";
 
 const model = "@cf/black-forest-labs/flux-1-schnell";
@@ -9,9 +10,14 @@ export async function illustrate(env: Env, userId: string, lesson: Lesson) {
   if (env.ENABLE_READER_ART !== "true" || lesson.passage || !lesson.sources.length) return;
   const hold = await reserveReaderCall(env, userId, { operation: "reader_plate", model, costUsd: price });
   if (!hold) return;
-  const { image } = await env.AI.run(model, {
-    steps: 4,
-    prompt: `Fine editorial watercolor and engraved linework on warm ivory paper, restrained teal, ochre and ink. ${lesson.audience === "young" ? "A welcoming, child-friendly illustration with a clear visual example and no disturbing scenes." : ""} A single concrete object or landscape symbolic of ${lesson.title}. Subject: ${lesson.sources[0].label.slice(0, 95)}. Dynamic composition, generous blank margins, natural paper edges. No lettering, typography, logos, charts, people or portraits. Family friendly still life. Illustration only.`,
+  const { image } = await workersInference(() =>
+    env.AI.run(model, {
+      steps: 4,
+      prompt: `Fine editorial watercolor and engraved linework on warm ivory paper, restrained teal, ochre and ink. ${lesson.audience === "young" ? "A welcoming, child-friendly illustration with a clear visual example and no disturbing scenes." : ""} A single concrete object or landscape symbolic of ${lesson.title}. Subject: ${lesson.sources[0].label.slice(0, 95)}. Dynamic composition, generous blank margins, natural paper edges. No lettering, typography, logos, charts, people or portraits. Family friendly still life. Illustration only.`,
+    }),
+  ).catch(async (error) => {
+    if (error instanceof WorkersAiError && error.kind === "quota") await hold.recordQuotaRefusal();
+    throw error;
   });
   if (!image) return;
   await hold.settle(price);

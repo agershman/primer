@@ -22,7 +22,7 @@ The private Worker mounts the reader and health endpoints directly. `src/worker/
 ## Reader editions
 
 - Keep `src/worker/services/editorial/` focused on planning, evidence, illustrations and workflow dispatch. Additive storage changes belong in numbered migrations. See [background recovery](dev-docs/architecture.md#background-work-and-recovery).
-- Exercise `tests/integration/editions.test.ts` and `tests/e2e/editions.spec.ts` for changes to lesson delivery, history, personalized depth or installation. Verify a real public subject in isolation after changing provider formats. Never commit live captures.
+- Exercise `tests/integration/editions.test.ts` and `tests/e2e/editions.spec.ts` for changes to lesson delivery, history, personalized depth or installation. Use mock responses for routine verification. For a provider format change, verify one public subject with an isolated test account and budget. Direct REST probes and remote bindings consume the account’s free daily allowance outside Primer’s guardrails. Keep them off the production account. Never commit live captures.
 - A failed source check must stop publication. Never reuse public discovery for a selected passage or send that passage to the illustration model. Reserve costs independently before each model call.
 
 ## Before finishing

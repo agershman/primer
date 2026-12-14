@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Discovery, isSourceLink, type ReadingSource } from "./reader-sources.js";
+import { type Discovery, isSourceLink, type ReaderUsage, type ReadingSource } from "./reader-sources.js";
 
 const key = z.string().regex(/^[a-z0-9-]{1,80}$/);
 const day = z.iso.date();
@@ -126,6 +126,7 @@ export type ReaderData = {
   canResearch: boolean;
   activeJob?: string;
   aiPaused?: boolean;
+  usage?: ReaderUsage;
   canManageSources: boolean;
   canConnect?: boolean;
   discoveries?: Discovery[];

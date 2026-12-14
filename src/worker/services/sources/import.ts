@@ -1,4 +1,5 @@
 import type { Charge, Reservation } from "../../db/reader-budget.js";
+import { workersInference } from "../../integrations/workers-ai.js";
 import type { Env } from "../../types.js";
 import { base64 } from "./vault.js";
 
@@ -62,7 +63,9 @@ export function prepareImport(file: File): ImportJob | undefined {
           temperature: 0,
           chat_template_kwargs: { enable_thinking: false },
         };
-        const result = (await env.AI.run(vision as keyof AiModels, input as never)) as VisionResult;
+        const result = (await workersInference(() =>
+          env.AI.run(vision as keyof AiModels, input as never),
+        )) as VisionResult;
         if (result.usage) {
           const usage = { inputTokens: result.usage.prompt_tokens, outputTokens: result.usage.completion_tokens };
           await hold.settle(imageCost(usage.inputTokens, usage.outputTokens), usage);
@@ -79,7 +82,7 @@ export function prepareImport(file: File): ImportJob | undefined {
       charge: { operation: "reader_transcription", model: whisper, costUsd: minutes * transcriptionPerMinute },
       async convert(env, hold) {
         const audio = base64(new Uint8Array(await file.arrayBuffer()));
-        const output = (await env.AI.run(whisper, { audio, task: "transcribe" })) as {
+        const output = (await workersInference(() => env.AI.run(whisper, { audio, task: "transcribe" }))) as {
           text: string;
           transcription_info?: { duration?: number };
         };

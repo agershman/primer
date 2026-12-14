@@ -136,11 +136,12 @@ export function Article({ canResearch, canManage, lesson: l, state, update, toda
               <button
                 type="button"
                 className="action"
-                disabled={run.busy}
+                disabled={run.busy || !!run.block}
                 onClick={() => run.research({ lessonId: l.id })}
               >
                 Go deeper
               </button>
+              {run.block && <p role="status">{run.block}</p>}
               {run.error && <p role="alert">{run.error}</p>}
             </>
           ) : (

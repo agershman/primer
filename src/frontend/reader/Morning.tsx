@@ -24,8 +24,7 @@ export function Morning({
   canResearch,
   dailyCount,
   refreshDaily,
-  onRun,
-}: MorningOptions & { state: Shelf; update: Update; canResearch: boolean; onRun: () => void }) {
+}: MorningOptions & { state: Shelf; update: Update; canResearch: boolean }) {
   const run = useResearch();
   const [include, setInclude] = useState<boolean>();
   const [message, setMessage] = useState("");
@@ -97,17 +96,17 @@ export function Morning({
               <button
                 className="action"
                 type="button"
-                disabled={locked || !ready}
+                disabled={locked || !ready || !!run.block}
                 onClick={async () => {
                   setMessage("");
                   await run.research({ mode: withSources ? "daily" : "interests" });
-                  onRun();
                   if (withSources) refreshDaily();
                 }}
               >
                 {run.busy ? "Reading and checking sources…" : "Generate now"} <ArrowRight />
               </button>
             )}
+            {!paused && run.block && <p role="status">{run.block}</p>}
             {run.error && <p role="alert">{run.error}</p>}
           </div>
         </>

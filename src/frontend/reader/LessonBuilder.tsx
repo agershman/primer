@@ -41,7 +41,7 @@ function Builder({
   saving,
   canSchedule,
 }: BuilderProps & { focus: Focus; select: (id: string) => void }) {
-  const { busy, error, research, setError } = useResearch();
+  const { busy, block, error, research, setError } = useResearch();
   const [preview, setPreview] = useState<Excerpt[]>();
   const [index, setIndex] = useState(0);
   const [checking, setChecking] = useState(false);
@@ -231,7 +231,7 @@ function Builder({
               <button
                 className="action"
                 type="button"
-                disabled={locked || saving || question.trim().length < 2}
+                disabled={locked || !!block || saving || question.trim().length < 2}
                 onClick={() =>
                   research({
                     interest: focus.kind === "interest" ? focus.label : undefined,
@@ -244,6 +244,14 @@ function Builder({
               >
                 {busy ? "Reading and checking sources…" : "Create lesson"} {!busy && <ArrowRight />}
               </button>
+              {block && (
+                <p role="status">
+                  {block}{" "}
+                  <Link className="under" to="/world#ai-usage">
+                    See AI usage
+                  </Link>
+                </p>
+              )}
             </>
           )
         )}

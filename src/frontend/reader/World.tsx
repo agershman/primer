@@ -16,7 +16,6 @@ export function World({
   trails,
   canResearch,
   canManageSources,
-  onPaused,
   morning,
 }: {
   state: Shelf;
@@ -25,10 +24,8 @@ export function World({
   trails: string[];
   canResearch: boolean;
   morning?: MorningOptions;
-  onPaused: (paused: boolean) => void;
   canManageSources: boolean;
 }) {
-  const [usageRevision, refreshUsage] = useState(0);
   const [interest, setInterest] = useState("");
   const choices = [...new Set([...s.interests, ...trails])];
   const history = Object.values(s.history);
@@ -116,15 +113,7 @@ export function World({
           </button>
         )}
       </section>
-      {morning && canManageSources && (
-        <Morning
-          {...morning}
-          state={s}
-          update={update}
-          canResearch={canResearch}
-          onRun={() => refreshUsage((v) => v + 1)}
-        />
-      )}
+      {morning && canManageSources && <Morning {...morning} state={s} update={update} canResearch={canResearch} />}
       <section>
         <h2>Reading preferences</h2>
         <label>
@@ -204,7 +193,7 @@ export function World({
           </Link>
         </section>
       )}
-      {canResearch && <Usage key={usageRevision} onPaused={onPaused} />}
+      {canResearch && <Usage />}
     </main>
   );
 }

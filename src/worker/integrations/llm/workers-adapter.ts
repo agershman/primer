@@ -1,5 +1,6 @@
 import { LLM_REQUEST_TIMEOUT_MS } from "../../config/constants.js";
 import type { Env } from "../../types.js";
+import { WorkersAiError, workersInference } from "../workers-ai.js";
 import { parseClaudeJson } from "./anthropic-adapter.js";
 import type {
   CreateMessageOptions,
@@ -42,11 +43,13 @@ export class WorkersAdapter implements LLMClient {
     };
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const call = this.ai.run(opts.spec.model as keyof AiModels, input as never) as Promise<unknown>;
+      const call = workersInference(
+        () => this.ai.run(opts.spec.model as keyof AiModels, input as never) as Promise<unknown>,
+      );
       const raw = (await Promise.race([
         call,
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error("Inference timed out")), LLM_REQUEST_TIMEOUT_MS);
+          timeout = setTimeout(() => reject(new WorkersAiError("temporary")), LLM_REQUEST_TIMEOUT_MS);
         }),
       ])) as {
         response?: string | Record<string, unknown>;

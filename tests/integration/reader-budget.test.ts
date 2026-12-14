@@ -236,3 +236,64 @@ it("checks file costs before conversion and reconciles reports without recording
   await (await upload()).json();
   expect((await usage()).held).toBeGreaterThan(0);
 });
+
+it.each([
+  { internalCode: 4006 },
+  { code: 3036 },
+  new Error("You have used up your daily free allocation of 10,000 neurons."),
+])("remembers explicit provider refusals until the next UTC day, without a charge", async (failure) => {
+  run.mockRejectedValueOnce(failure);
+  expect((await ask()).error).toMatch(/Cloudflare.*00:00 UTC/);
+  expect(await usage()).toMatchObject({
+    held: 0,
+    estimated: 0,
+    research: 1,
+    researchFailed: 1,
+    cloudflareLimited: true,
+    resetsAt: expect.stringMatching(/T00:00:00Z$/),
+  });
+  expect((await ask()).error).toMatch(/Cloudflare/);
+  expect((await narrate()).status).toBe(429);
+  expect((await upload()).status).toBe(429);
+  expect(run).toHaveBeenCalledTimes(1);
+  expect((await usage()).research).toBe(1);
+  await db.prepare("UPDATE usage_events SET created_at=datetime('now','-1 day') WHERE user_id=?").bind(userId).run();
+  await db.prepare("UPDATE reading_requests SET day=date('now','-1 day') WHERE user_id=?").bind(userId).run();
+  expect(await usage()).toMatchObject({ research: 0, cloudflareLimited: false });
+  run.mockResolvedValueOnce({
+    response: { appropriate: true, topics: [] },
+    usage: { prompt_tokens: 30, completion_tokens: 5 },
+  });
+  expect((await ask()).error).toContain("No usable public topic");
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  new Error("3040: no capacity"),
+  { code: 429 },
+  new Error("Timeout"),
+])("doesn't blame the topic, leak details or forgive an ambiguous failure", async (failure) => {
+  run.mockRejectedValueOnce(failure);
+  expect((await ask()).error).toBe("Cloudflare AI couldn’t finish this request. Try again later.");
+  expect(await usage()).toMatchObject({
+    cloudflareLimited: false,
+    research: 1,
+    researchFailed: 1,
+    held: expect.any(Number),
+  });
+  expect((await usage()).held).toBeGreaterThan(0);
+  expect(run).toHaveBeenCalledTimes(1);
+});
+it("a malformed plan containing a quota code cannot disable AI", async () => {
+  run.mockResolvedValueOnce({ response: "4006: used up your daily free allocation of 10,000 neurons" });
+  expect((await ask()).error).toContain("finish planning");
+  expect(await usage()).toMatchObject({ cloudflareLimited: false });
+  expect((await usage()).held).toBeGreaterThan(0);
+});
+it("a refusal on an image import also protects the next lesson", async () => {
+  run.mockRejectedValueOnce(new Error("3036: account limited"));
+  expect(await (await upload()).json()).toMatchObject({ error: expect.stringContaining("Cloudflare") });
+  expect((await ask()).error).toMatch(/Cloudflare/);
+  expect(await usage()).toMatchObject({ cloudflareLimited: true, research: 0, held: 0 });
+  expect(run).toHaveBeenCalledTimes(1);
+});

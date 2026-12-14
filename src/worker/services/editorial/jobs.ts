@@ -1,3 +1,4 @@
+import { researchBlock } from "../../../shared/reader-limits.js";
 import type { Lesson, RunMorningInput } from "../../../shared/reading-schemas.js";
 import { readerUsage } from "../../db/reader-budget.js";
 import { activeJob, endJob, stageJob, startJob } from "../../db/reader-jobs.js";
@@ -15,8 +16,8 @@ export async function enqueue(env: Env, userId: string, task: Work) {
   const db = env.DB;
   const { id } = task;
   const budget = await readerUsage(db, userId, true);
-  if (budget.paused || budget.limit <= budget.estimated || budget.research >= budget.researchLimit)
-    return { error: "AI is paused or at its limit. Check AI usage in Your world." };
+  const error = researchBlock(budget);
+  if (error) return { error };
   const payload = await seal(env, userId + "/" + id, task);
   if (!(await startJob(db, userId, id, payload))) {
     const existing = await activeJob(db, userId);

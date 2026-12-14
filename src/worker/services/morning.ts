@@ -1,6 +1,7 @@
 import { editionChoices, passageQuestion, topicQuestion } from "../../shared/edition.js";
+import { researchBlock } from "../../shared/reader-limits.js";
 import type { RunMorningInput } from "../../shared/reading-schemas.js";
-import { readerPaused, readerUsage } from "../db/reader-budget.js";
+import { readerUsage } from "../db/reader-budget.js";
 import { personalOwner, readLessons, readShelf } from "../db/reading.js";
 import type { Env, UserContext } from "../types.js";
 import { loadUserSettingsFromDb } from "../util/load-user-settings.js";
@@ -31,10 +32,8 @@ export async function runMorningNow(
 ) {
   if (!user.isAdmin || !researchReady(env)) throw new ReaderError("Lesson creation is unavailable.");
   const usage = await readerUsage(env.DB, user.userId, true);
-  if (usage.paused) throw new ReaderError("Cloud AI is paused in Your world.");
-  if (usage.estimated >= usage.limit) throw new ReaderError("Research is paused at the monthly limit.");
-  if (usage.research >= usage.researchLimit)
-    throw new ReaderError("Today’s research requests have been used. Try again after 00:00 UTC.");
+  const block = researchBlock(usage);
+  if (block) throw new ReaderError(block);
   if (input.mode === "daily") {
     await refreshWatches(env, user, true);
   }
@@ -60,7 +59,8 @@ async function generateMorning(
   const { state } = await readShelf(db, userId);
   const { audience, interests } = state;
   const morning = manual?.mode ?? state.morning;
-  if (!morning || morning === "off" || (await readerPaused(db, userId))) return;
+  if (!morning || morning === "off") return;
+  if (!manual && researchBlock(await readerUsage(db, userId, false))) return;
   const utc = new Date().toISOString().slice(0, 10);
   const day = userToday(owner.timezone);
   const request = { progress, userId, day, audience, id: manual?.id ?? "morning-" + utc };

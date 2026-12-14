@@ -20,7 +20,7 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
   const note = state.notes.find((n) => n.id === noteId);
   const [question, setQuestion] = useState(new URLSearchParams(search).get("topic")?.slice(0, 310) ?? "");
   const [result, setResult] = useState(false);
-  const { busy, error, setError, research } = useResearch();
+  const { busy, block, error, setError, research } = useResearch();
   if (noteId !== null && (!note || !canResearch || note.text.length < 80))
     return (
       <main className="measure">
@@ -112,12 +112,13 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
                 <button
                   type="button"
                   className="action"
-                  disabled={busy}
+                  disabled={busy || !!block}
                   onClick={() => research({ question: typed, audience: state.audience, noteId: note?.id })}
                 >
                   {busy ? "Reading and checking sources…" : note ? "Learn from this passage" : "Research this question"}{" "}
                   {!busy && <ArrowRight />}
                 </button>
+                {block && <p role="status">{block}</p>}
                 {note && !busy && (
                   <>
                     <Link className="under" to="/ask">

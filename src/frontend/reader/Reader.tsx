@@ -29,7 +29,7 @@ const tabs = [
 ] as const;
 
 export function Reader() {
-  const { data, update, include, error, pending, refreshDaily, setAiPaused, clear, clearing } = useShelf();
+  const { data, update, include, error, pending, refreshDaily, clear, clearing } = useShelf();
   const navigate = useNavigate();
   const { pathname, hash, search } = useLocation();
   const path = pathname.replace(/\/+$/, "").toLowerCase() || "/";
@@ -121,7 +121,8 @@ export function Reader() {
   const feature =
     personal.find((l) => l.id === state?.featured && !state?.muted.includes(l.id)) ??
     personal.find((l) => !state?.muted.includes(l.id));
-  const job = useEditionJob(open, include, !!state, data?.activeJob);
+  const job = useEditionJob(open, include, !!state, data?.activeJob, data?.usage);
+  const paused = job.budget.usage?.paused ?? !!data?.aiPaused;
   const ready = job.result && personal.some((l) => l.id === job.result?.lesson.id) ? job.result : undefined;
   const notice = error && (
     <aside className="notice" role="alert">
@@ -173,7 +174,7 @@ export function Reader() {
           key={search}
           state={s}
           lessons={personal}
-          canResearch={!!data?.canResearch && !data.aiPaused}
+          canResearch={!!data?.canResearch && !paused}
           open={open}
           surprise={options.length ? surprise : undefined}
         />
@@ -188,7 +189,7 @@ export function Reader() {
           state={s}
           today={today}
           update={update}
-          canResearch={!!data?.canResearch && !data.aiPaused}
+          canResearch={!!data?.canResearch && !paused}
         />
       );
     if (path === "/world")
@@ -196,7 +197,7 @@ export function Reader() {
         <World
           morning={
             data && {
-              paused: !!data.aiPaused,
+              paused,
               busy: job.busy || pending > 0 || !!error,
               clear,
               lessons: data.lessons,
@@ -204,7 +205,6 @@ export function Reader() {
               dailyCount: data.following?.filter((f) => f.enabled && f.daily).length ?? 0,
             }
           }
-          onPaused={setAiPaused}
           canManageSources={!!data?.canManageSources}
           canResearch={data?.canResearch ?? false}
           state={s}
@@ -222,7 +222,7 @@ export function Reader() {
         <Article
           key={current.id}
           canManage={!!data?.canManageSources}
-          canResearch={!!data?.canResearch && !data.aiPaused}
+          canResearch={!!data?.canResearch && !paused}
           lesson={current}
           state={s}
           today={today}
@@ -238,7 +238,7 @@ export function Reader() {
           morning={morning}
           choices={choices}
           canResearch={!!data?.canResearch}
-          paused={!!data?.aiPaused}
+          paused={paused}
           canSchedule={!!data?.canManageSources}
           saving={pending > 0 || !!error}
           discoveries={discoveries}

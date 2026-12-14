@@ -319,3 +319,61 @@ it("never treats a new job key as authority to read another profile", async () =
   expect(await jobStatus(db, "a-different-owner", q.id)).toEqual({ error: expect.any(String) });
   expect(run).not.toHaveBeenCalled();
 });
+
+it("shows Cloudflare's daily refusal for a young reader's Running job and protects subsequent attempts", async () => {
+  await data("/state", { revision: 1, state: { ...state, audience: "young" } });
+  const task = { ...ask(), audience: "young" };
+  expect((await data("/research", task)).job).toBe(task.id);
+  run.mockRejectedValueOnce(new Error("4006: daily free allocation exhausted (private detail)"));
+  await executeJob(config, create.mock.calls[0][0].params);
+  const failure = await data("/jobs/" + task.id);
+  expect(failure.error).toMatch(/^Cloudflare’s free AI allowance.*00:00 UTC/);
+  expect(failure.error).not.toMatch(/topic|private detail/);
+  expect(await data()).toMatchObject({
+    aiPaused: false,
+    usage: { cloudflareLimited: true, research: 1, researchFailed: 1, held: 0, estimated: 0, neurons: 0 },
+    lessons: [],
+  });
+  expect((await data("/research", ask())).error).toBe(failure.error);
+  expect((await data("/morning", { id: crypto.randomUUID(), mode: "interests" })).error).toBe(failure.error);
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(await data("/usage")).toMatchObject({ research: 1 });
+});
+
+it("explains the ten-attempt limit before enqueue, separately from pause and monthly limits", async () => {
+  await db.prepare("UPDATE user_settings SET reader_ai_paused=1").run();
+  expect((await data("/research", ask())).error).toContain("paused in Your world");
+  await db.prepare("UPDATE user_settings SET reader_ai_paused=0,budget_cap_monthly=0").run();
+  expect((await data("/research", ask())).error).toContain("monthly limit");
+  await db.prepare("UPDATE user_settings SET budget_cap_monthly=20").run();
+  for (let i = 0; i < 10; i++)
+    await db
+      .prepare(
+        "INSERT INTO reading_requests(user_id,id,day,status) SELECT id,?,date('now'),'failed' FROM users WHERE email=?",
+      )
+      .bind(crypto.randomUUID(), owner)
+      .run();
+  expect((await data("/research", ask())).error).toMatch(/10 research attempts today.*00:00 UTC/);
+  expect(await data("/usage")).toMatchObject({
+    research: 10,
+    researchFailed: 10,
+    paused: false,
+    estimated: 0,
+    cloudflareLimited: false,
+  });
+  expect(create).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+});
+
+it("keeps a verified lesson if the illustration hits the free allocation", async () => {
+  const q = ask();
+  await data("/research", q);
+  provider(plan, draft(), prose, verdict);
+  run.mockRejectedValueOnce({ internalCode: 4006 });
+  await executeJob(config, create.mock.calls[0][0].params);
+  expect((await data("/jobs/" + q.id)).lesson?.id).toBe(q.id);
+  expect(await data("/usage")).toMatchObject({ cloudflareLimited: true, researchFailed: 0, held: 0 });
+  expect(run).toHaveBeenCalledTimes(5);
+});

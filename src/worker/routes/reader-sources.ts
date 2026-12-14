@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { stream } from "hono/streaming";
 import { z } from "zod";
+import { cloudflareLimit } from "../../shared/reader-limits.js";
 import { fileLimit, isSourceLink } from "../../shared/reader-sources.js";
 import { parseBody } from "../../shared/schemas.js";
 import { services } from "../../shared/source-catalog.js";
@@ -9,6 +10,7 @@ import { addAccount, changeAccount, claimImport, removeWatch, watch } from "../d
 import { saveReadingLimit, setConnection } from "../db/reading.js";
 import { createSourceInstance, deleteSourceInstance, updateSourceInstance } from "../db/source-instance-queries.js";
 import { accountExcerpts } from "../integrations/reader-accounts.js";
+import { WorkersAiError } from "../integrations/workers-ai.js";
 import { requireAdmin } from "../middleware/require-admin.js";
 import { listSources, previewSource } from "../services/reader-sources.js";
 import { researchReady } from "../services/reading.js";
@@ -173,6 +175,7 @@ readerSourcesRoutes.post("/reader/import", requireAdmin, async (c) => {
   const job = prepareImport(file);
   if (!job) return c.json({ error: "Unsupported file." }, 400);
   const budget = await readerUsage(c.env.DB, user.userId, false);
+  if (budget.cloudflareLimited) return c.json({ error: cloudflareLimit() }, 429);
   if (budget.paused || budget.estimated >= budget.limit || !(await claimImport(c.env.DB, user.userId)))
     return c.json({ error: "Import limit reached or cloud AI paused." }, 429);
   const hold = await reserveReaderCall(c.env, user.userId, job.charge);
@@ -185,7 +188,13 @@ readerSourcesRoutes.post("/reader/import", requireAdmin, async (c) => {
       const text = result.trim();
       return { text: text.slice(0, 80000), truncated: text.length > 80000 };
     })
-    .catch(() => ({ error: "Conversion failed." }));
+    .catch(async (error) => {
+      if (error instanceof WorkersAiError && error.kind === "quota") {
+        await hold.recordQuotaRefusal();
+        return { error: cloudflareLimit() };
+      }
+      return { error: "Conversion failed." };
+    });
   c.executionCtx.waitUntil(conversion);
   c.header("Content-Type", "application/json");
   return stream(c, async (out) => {
