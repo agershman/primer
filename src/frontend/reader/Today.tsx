@@ -1,11 +1,13 @@
 import { ArrowRight, Check, Compass } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { Discovery } from "../../shared/reader-sources";
 import { chooseLesson, type Lesson, pickEdition, preferences, type Shelf } from "../../shared/reading";
 import { Art, Preview } from "./Illustration";
 import { Listen } from "./Listen";
 import type { Update } from "./useShelf";
 
 type Props = {
+  discoveries: Discovery[];
   recent?: Lesson;
   feature?: Lesson;
   lessons: Lesson[];
@@ -15,13 +17,16 @@ type Props = {
   back: boolean;
   onChoose: () => void;
 };
-export function Today({ recent, feature, lessons, state, today, update, back, onChoose }: Props) {
+export function Today({ discoveries, recent, feature, lessons, state, today, update, back, onChoose }: Props) {
   const alternatives = lessons.filter((l) => l.id !== feature?.id && !state.muted.includes(l.id));
   const next = alternatives.find((l) => l.trail === feature?.trail && !state.history[l.id]);
   const change =
     alternatives.find((l) => l.trail !== feature?.trail && !state.history[l.id]) ??
     alternatives.find((l) => l.trail !== feature?.trail);
-  const relevant = chooseLesson(lessons, preferences(state, today));
+  const relevant = chooseLesson(
+    lessons,
+    preferences(state, today) + " " + discoveries.map((d) => d.title + " " + d.text).join(" "),
+  );
   if (!feature)
     return (
       <main className="measure">
@@ -72,7 +77,7 @@ export function Today({ recent, feature, lessons, state, today, update, back, on
                   <Check /> Reviewed
                 </>
               ) : relevant?.id === feature.id ? (
-                "From your interests and notes"
+                "From your interests and sources"
               ) : feature.generated ? (
                 "From your question"
               ) : (
@@ -92,6 +97,27 @@ export function Today({ recent, feature, lessons, state, today, update, back, on
           </div>
         </div>
       </div>
+      {discoveries.length > 0 && (
+        <section className="dispatch">
+          <div className="spread">
+            <h2>From your sources</h2>
+            <Link className="under" to="/sources?following">
+              Manage
+            </Link>
+          </div>
+          <small>Recent excerpts, selected by your subscriptions. Check the original before relying on a claim.</small>
+          {discoveries.map((p) => (
+            <Link className="directory-item" key={p.id} to={"/sources?from=" + encodeURIComponent(p.id)}>
+              <span>
+                <span className="eyebrow">{p.publication}</span>
+                <h3>{p.title}</h3>
+                <small>{p.text.slice(p.title.length).trim().slice(0, 170)}</small>
+              </span>
+              <ArrowRight />
+            </Link>
+          ))}
+        </section>
+      )}
       <div className="pair">
         {change && <Preview lesson={change} label="A change of subject" />}
         {next ? (

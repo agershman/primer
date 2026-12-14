@@ -33,4 +33,4 @@ RELEVANCE_THRESHOLD = "0.4"
 NEAR_MISS_FLOOR = "0.25"
 
 [triggers]
-crons = ["0 3 * * SUN"]
+crons = ["0 3 * * SUN", "0 10 * * *"]

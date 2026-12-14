@@ -21,11 +21,11 @@ Open [localhost:5180](http://localhost:5180). The local Worker uses a test ident
 | Today and Ask | Suggest a published lesson or offer a separate research action | `/` and `/ask` |
 | Trails, Review and Saved | Explore a subject, practice recall and keep a reading list | `/trails`, `/review`, `/saved` |
 | Your world | Choose interests, reading depth and audience. See review progress and manage the monthly AI limit | `/world` |
-| Your sources | Write notes, import text, follow publications and select excerpts | `/sources` and [reading guide](dev-docs/usage.md) |
+| Your sources | Paste a link, import a file, follow a publication or connect an account | `/sources` and [reading guide](dev-docs/usage.md) |
 
-A private note can influence the daily selection through local word matching. A link is stored as text. To teach from an article, paste the relevant passage and choose **Ask about this passage**. A generated lesson retains a copy of that passage. Public research sends a question to Cloudflare AI and looks up suggested article titles on English Wikipedia. A second model call checks the draft against the retrieved text. This can still miss mistakes. Inspect **How do we know?** for the evidence.
+A private note can influence the daily selection through local word matching. Choose **Read link & find updates** to inspect a public page. Review a passage, save it and choose **Ask about this passage**. A generated lesson retains a copy of that passage. Public research sends a question to Cloudflare AI and looks up suggested article titles on English Wikipedia. A second model call checks the draft against the retrieved text. This can still miss mistakes. Inspect **How do we know?** for the evidence.
 
-There is one reader. Existing bookmarks such as `/work` and `/admin/sources` open Your sources. The publication list starts empty. See [provider credentials](src/frontend/help/credentials/overview.md) for integration permissions. Only explicitly configured connections can appear, and previews never run on a schedule in the private deployment.
+There is one reader. Existing bookmarks such as `/work` and `/admin/sources` open Your sources. The publication list starts empty. See [provider credentials](src/frontend/help/credentials/overview.md) for integration permissions. For the current reader, start with [Add source](dev-docs/usage.md#bring-your-own-material). **Keep me up to date** lets the owner choose up to eight publications or accounts for a daily check. These checks use no AI.
 
 ## Deploying Primer
 

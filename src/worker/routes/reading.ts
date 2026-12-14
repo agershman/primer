@@ -7,6 +7,7 @@ import { createNotification, transitionNotification } from "../db/notifications-
 import { isBudgetExceeded } from "../db/queries.js";
 import { readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
 import { ReaderError, researchLesson, researchReady } from "../services/reading.js";
+import { dailyPicks } from "../services/sources/daily.js";
 import { generateTtsResponse, resolveTtsModel } from "../services/tts.js";
 import type { Env, UserContext } from "../types.js";
 import { userToday } from "../util/time.js";
@@ -18,10 +19,17 @@ readingRoutes.get("/reader", async (c) => {
   const [shelf, lessons] = await Promise.all([readShelf(c.env.DB, user.userId), readLessons(c.env.DB, user.userId)]);
   return c.json({
     ...shelf,
+    discoveries: shelf.state.audience === "young" ? [] : await dailyPicks(c.env, user),
     lessons,
     canResearch: researchReady(c.env),
     canManageSources: user.isAdmin,
+    canConnect: user.isAdmin && !!c.env.READER_VAULT_KEY,
   });
+});
+readingRoutes.get("/reader/daily", async (c) => {
+  const user = c.get("user");
+  const shelf = await readShelf(c.env.DB, user.userId);
+  return c.json(shelf.state.audience === "young" ? [] : await dailyPicks(c.env, user));
 });
 readingRoutes.post("/reader/state", async (c) => {
   const req = await parseBody(c.req.raw, updateShelf);

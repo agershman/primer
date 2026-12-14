@@ -51,7 +51,7 @@ export function World({
           <small>
             {!canManageSources || s.audience === "young"
               ? "Bring a note or a question."
-              : "Add a passage, import a file or follow a publication."}
+              : "Bring a link, photo or file, or connect a service."}
           </small>
         </div>
         <Art index={8} />

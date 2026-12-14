@@ -27,13 +27,14 @@ const tabs = [
 ] as const;
 
 export function Reader() {
-  const { data, update, include, error, pending } = useShelf();
+  const { data, update, include, error, pending, refreshDaily } = useShelf();
   const navigate = useNavigate();
   const { pathname, hash, search } = useLocation();
   const path = pathname.replace(/\/+$/, "").toLowerCase() || "/";
   const [today, setToday] = useState(calendarDay);
   const [back, setBack] = useState(false);
   const state = data?.state;
+  const discoveries = state?.audience === "young" ? [] : (data?.discoveries ?? []);
   const lessons = state?.audience === "young" ? collection : [...collection, ...(data?.lessons ?? [])];
   const byId = (id: string | null) => lessons.find((l) => l.id === id);
   const due = lessons
@@ -63,7 +64,7 @@ export function Reader() {
       .map(([key]) => byId(key))
       .find(Boolean);
   useEffect(() => {
-    if (path !== "/" || !state || state.first || state.edition === today) return;
+    if (path !== "/" || !state || (state.first && !discoveries.length) || state.edition === today) return;
 
     const away = !!(state.last && nextDay(state.last, 21) <= today);
     setBack(away);
@@ -71,8 +72,14 @@ export function Reader() {
       away &&
       recent &&
       lessons.find((l) => l.trail === recent.trail && !state.history[l.id] && !state.muted.includes(l.id));
-    update({ last: today, edition: today, featured: (next || pickEdition(lessons, state, today))?.id ?? null });
-  }, [path, state, lessons, recent, today, update]);
+    update({
+      last: today,
+      edition: today,
+      featured:
+        (next || pickEdition(lessons, state, today, discoveries.map((d) => d.title + " " + d.text).join(" ")))?.id ??
+        null,
+    });
+  }, [path, state, lessons, recent, today, update, discoveries]);
   function open(l: Lesson) {
     if (l.generated) include(l);
     setBack(false);
@@ -113,7 +120,7 @@ export function Reader() {
         </main>
       </div>
     );
-  const asking = path === "/ask" || (path === "/" && state.first);
+  const asking = path === "/ask" || (path === "/" && state.first && !discoveries.length);
   const current = /^\/read\/[a-z0-9-]+$/.test(path) ? byId(path.split("/")[2]) : undefined;
   const trailNames = Array.from(new Set(lessons.map((l) => l.trail)));
   function content(s: Shelf) {
@@ -131,6 +138,9 @@ export function Reader() {
     if (path === "/sources")
       return (
         <Sources
+          canConnect={!!data?.canConnect}
+          refreshDaily={refreshDaily}
+          discoveries={discoveries}
           canManageSources={!!data?.canManageSources}
           state={s}
           today={today}
@@ -168,6 +178,7 @@ export function Reader() {
     if (path === "/")
       return (
         <Today
+          discoveries={discoveries}
           recent={recent}
           feature={feature}
           lessons={lessons}

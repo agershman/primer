@@ -133,6 +133,14 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
                   {busy ? "Reading and checking sources…" : note ? "Learn from this passage" : "Research this question"}{" "}
                   {!busy && <ArrowRight />}
                 </button>
+                {note && !busy && (
+                  <>
+                    <Link className="under" to="/ask">
+                      Check a claim against public sources <ArrowRight />
+                    </Link>
+                    <small>Start a separate public question. Your passage stays here.</small>
+                  </>
+                )}
               </>
             ) : (
               <Link className="under" to="/trails">

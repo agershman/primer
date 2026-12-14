@@ -10,15 +10,42 @@ If research is available, **Research this question** sends your question to Clou
 
 Open **Your world → Your sources**, or tap **Bring a source** on the question page.
 
-- **Notes & links** accepts text, links and plain text or Markdown files. You can share text from another app on a device that supports installed web share targets. Check the draft and tap **Add note**. The editor holds up to 4,000 characters. Links in a note stay as text.
-- **Following** lets the owner save a public HTTPS RSS or Atom feed. Use the direct feed address. Redirects are refused. **See excerpts** checks for recent items. **Original** opens the publisher’s page. **Use this passage** brings the excerpt and its credit into the editor. Pause a publication to block previews, or unfollow it to remove the subscription. Saved passages remain available.
-- Connected services appear under **Following** only when configured on the server. A paused connection needs to be resumed before previewing. Previewing uses no AI. No account or organization is included by default.
+Choose **Add source**. You can always paste a passage or type a thought. The microphone appears when the browser supports dictation. Your device may send speech to its dictation service.
+
+- **Link** accepts a public website, article or feed. Choose **Read link & find updates**. Review the preview and choose **Use this passage**, **Follow**, or both. A video description only covers what the publisher wrote. Paste a transcript to ask about what was said. For a page behind a sign-in, use a permitted copy.
+- **Upload** opens text, Markdown, CSV and subtitle files locally. In an AI-enabled private edition, **Read file** sends a PDF, DOCX, XLSX or image to Cloudflare for conversion. Use **Photo** for a printed page. For an audio clip, choose **Transcribe recording**. Check names, numbers and quoted words before saving. Files can be up to 8 MB. Pick one editable passage of up to 4,000 characters from the first 80,000. Server conversions have a separate ten-attempt daily allowance and share the monthly limit.
+- **Services** searches by app or subject. **Bring a copy** shows ways to import a worksheet, email, highlights, bookmarks or episode notes. It gives Primer no ongoing access to the original account.
+- **Share** from another app after installing Primer on a device that supports web share targets. Text or the first attachment opens as an unsaved draft. If Primer is missing from the share sheet, use Upload or paste the selection.
+
+### Connect a service
+
+In **Services → Accounts**, choose a service. Follow **Get access** to create a key with the least read access needed. Enter it only in the connection form. Use **Check and connect** to test one sample read. You can also paste a Slack channel, GitHub repository or Notion page link into Add source to suggest the matching service.
+
+| Service | What to select |
+| --- | --- |
+| Readwise Reader | Recent documents using your Reader token |
+| Raindrop.io | Recent bookmarks, optionally by collection number |
+| Notion | A page shared with the integration. Primer reads the first level of text blocks |
+| Slack | A channel link or ID and a bot or user token allowed to read its history |
+| GitHub | A repository link or `owner/repository` and a token with issue read permission |
+| Linear | Your assigned issues, optionally filtered by project ID |
+| incident.io | Recent incident summaries using a read-only key |
+
+These connections use provider keys. If a service requires administrator approval, you can use a permitted excerpt instead. Give each selection a name that helps you recognize it. Primer stores the key and selection encrypted. Only connect material you have permission to use here.
+
+### Choose what appears in Today
+
+Open **Following**. **See excerpts** checks a source once without AI. **Original** opens an available source link. **Use this passage** opens a draft you can edit. To start from a direct public HTTPS RSS or Atom address, use the feed form below the list.
+
+**Keep me up to date** starts off. Choose it for up to eight feeds or connected accounts. At 10:00 UTC the private edition checks each selected source and keeps its leading excerpt for Today. If the source has not changed, you can see the same item again. The words help match lessons already in your collection. No AI lesson runs in the background. The excerpt represents the source's claim and may be wrong.
+
+Uncheck to clear a daily excerpt. **Pause** also stops previews. Resuming leaves daily checks off. **Unfollow** or **Disconnect** removes the subscription or saved key. Saved passages remain. To revoke a provider token completely, revoke it at the provider too.
 
 Choose what a note should do. **Guide my edition** uses its words to match daily lessons. **Explore later** marks an idea to come back to and also allows matching. Both support a time limit. **Reference only** keeps the note out of recommendations. Expiring a preference leaves the note in your notebook.
 
 ## Check a lesson against its source
 
-For a saved passage of at least 80 characters, tap **Ask about this passage** and enter your question. After **Explore this question**, choose **Learn from this passage** to send the question and passage to Cloudflare AI. Primer skips public lookup. A generated lesson keeps a copy of the passage even if you later remove the note.
+For a saved passage of at least 80 characters, tap **Ask about this passage** (or **Save & ask about this** in the editor) and enter your question. After **Explore this question**, choose **Learn from this passage** to send the question and passage to Cloudflare AI. Primer skips public lookup. A generated lesson keeps a copy of the passage even if you later remove the note.
 
 Open **How do we know?** to inspect the passage, original link when available, or public references. A model checks generated drafts against the supplied evidence. It can miss an error, and a passage may itself be inaccurate. If a check fails, try a narrower question or a better source.
 

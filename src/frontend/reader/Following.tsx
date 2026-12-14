@@ -35,9 +35,18 @@ function Passages({ excerpts, onChoose }: { excerpts: Excerpt[]; onChoose: (draf
   );
 }
 
-export function Following({ onChoose }: { onChoose: (draft: Draft) => void }) {
+export function Following({
+  onChoose,
+  connect,
+  refreshDaily,
+}: {
+  refreshDaily: () => void;
+  connect: () => void;
+  onChoose: (draft: Draft) => void;
+}) {
   const [list, setList] = useState<SourceList>();
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState<string>();
   const [added, setAdded] = useState("");
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<{ id: string; excerpts: Excerpt[] }>();
@@ -54,21 +63,21 @@ export function Following({ onChoose }: { onChoose: (draft: Draft) => void }) {
       active = false;
     };
   }, []);
-  async function change(action: () => Promise<unknown>) {
+  async function change(action: () => Promise<unknown>, conflict = "You already follow this publication.") {
     setBusy(true);
     setAdded("");
     setError("");
     setPreview(undefined);
     try {
       await action();
+      refreshDaily();
       setList(await apiGet<SourceList>(path));
     } catch (e) {
       setError(
-        String(e).includes("409")
-          ? "You already follow this publication."
-          : "Couldn’t update your sources. Reopen Following to check your list.",
+        String(e).includes("409") ? conflict : "Couldn’t update your sources. Reopen Following to check your list.",
       );
     } finally {
+      setChanging(undefined);
       setBusy(false);
     }
   }
@@ -88,6 +97,8 @@ export function Following({ onChoose }: { onChoose: (draft: Draft) => void }) {
     }
   }
   function toggle(source: ReadingSource) {
+    if (source.kind === "account")
+      return apiPatch("/reader/accounts/" + encodeURIComponent(source.id), { enabled: !source.enabled });
     if (source.kind === "publication")
       return apiPatch(path + "/" + encodeURIComponent(source.id), { enabled: !source.enabled });
     return apiPatch("/reader/connections/" + encodeURIComponent(source.id), { enabled: !source.enabled });
@@ -101,6 +112,14 @@ export function Following({ onChoose }: { onChoose: (draft: Draft) => void }) {
     );
   return (
     <>
+      <div className="spread">
+        <h2>Following</h2>
+        <button type="button" className="under" onClick={connect}>
+          Find a service
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {list.sources.length === 0 && <p>Follow a publication or connect an account to see excerpts here.</p>}
       {list.sources.map((source) => (
         <div className="note" key={source.id}>
           <div className="eyebrow">
@@ -122,27 +141,59 @@ export function Following({ onChoose }: { onChoose: (draft: Draft) => void }) {
             <button type="button" disabled={busy} onClick={() => change(() => toggle(source))}>
               {source.enabled ? "Pause" : "Resume"}
             </button>
-            {source.kind === "publication" && (
+            {source.kind !== "connection" && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => {
                   if (window.confirm(`Stop following ${source.label}? Your saved passages will stay.`))
-                    void change(() => apiDelete(path + "/" + encodeURIComponent(source.id)));
+                    void change(() =>
+                      apiDelete(
+                        (source.kind === "account" ? "/reader/accounts" : path) + "/" + encodeURIComponent(source.id),
+                      ),
+                    );
                 }}
               >
-                Unfollow
+                {source.kind === "account" ? "Disconnect" : "Unfollow"}
               </button>
             )}
           </div>
+          {list.accountsEnabled && source.enabled && source.kind !== "connection" && (
+            <div className="daily-control">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={changing === source.id ? !source.daily : !!source.daily}
+                  disabled={busy}
+                  onChange={() => {
+                    setChanging(source.id);
+                    void change(
+                      () => apiPatch("/reader/daily/" + encodeURIComponent(source.id), { enabled: !source.daily }),
+                      "Choose up to eight daily sources.",
+                    );
+                  }}
+                />{" "}
+                Keep me up to date
+              </label>
+              <small>
+                {changing === source.id
+                  ? "Saving daily preference…"
+                  : source.failed
+                    ? "Couldn’t check this source. Check access or preview it again."
+                    : source.daily
+                      ? "Checked daily for your edition. Uncheck to discard the cached excerpt."
+                      : "Allow a daily check. The latest excerpt is stored encrypted for Today. No automatic AI requests."}
+              </small>
+            </div>
+          )}
           {preview?.id === source.id && <Passages excerpts={preview.excerpts} onChoose={onChoose} />}
         </div>
       ))}
       <section className="add-publication">
-        <h2>Follow a publication</h2>
+        <h2>Already have a feed?</h2>
         <p>
-          Bring in writing from a museum, a favorite author or a journal. Primer checks for excerpts only when you ask.
-          You decide what to keep.
+          Bring in writing from a museum, a favorite author or a journal. Daily checks start off. You decide what to
+          keep.
         </p>
         <form
           onSubmit={(e) => {
@@ -182,7 +233,6 @@ export function Following({ onChoose }: { onChoose: (draft: Draft) => void }) {
         </form>
         {busy && <p role="status">One moment…</p>}
         {!busy && !error && added && <p role="status">{added}</p>}
-        {error && <p role="alert">{error}</p>}
       </section>
     </>
   );

@@ -14,6 +14,9 @@
 | `worker/routes/reading.ts` | Authentication context, body parsing, response codes, notifications and long response lifetime | Model prompts or SQL |
 | `worker/routes/reader-sources.ts` | Owner permissions, feed changes, connection toggles and estimated monthly usage | Returning credentials or provider configuration |
 | `worker/services/reader-sources.ts` | Publication parsing and bounded previews of configured sources | Model calls and automatic subscription scans |
+| `frontend/reader/sources/` | Link suggestions, file preparation, share retrieval and the service directory | Sending on paste or saving without confirmation |
+| `worker/services/sources/` | Public page extraction, conversion, authenticated encryption and opted-in daily refresh | Treating excerpts as verified evidence |
+| `worker/db/reader-sources.ts` | User-bound account queries, generation checks for watches and atomic import claims | Storing raw access keys or documents |
 | `worker/services/reading.ts` | Budget, daily claim, evidence selection, writing and review | Any public lookup of private notes |
 | `worker/integrations/` | Fixed-host public reference lookup and provider adapters | Model-supplied URLs |
 | `worker/db/reading.ts` | Per-user D1 reads, guarded writes and atomic lesson publication | Choosing content or presentation |
@@ -23,7 +26,10 @@
 1. Opening Following lists publications and services configured on the deployment. Source management is limited to the owner. Public feed URLs must use HTTPS. New accounts have no starter feeds or example teams.
 2. **See excerpts** resolves a stored ID. RSS and Atom requests refuse redirects and stop at seven seconds or one million bytes. Configured providers receive a preview context whose model methods throw. At most six excerpts appear. Display only plain text and validated HTTPS links.
 3. **Use this passage** opens a draft. A saved note can carry the original title and link. A passage lesson stores the selected text and attribution separately. The source link is outside the model prompt. The source can still be wrong and the lesson labels that uncertainty.
-4. The private schedule runs a weekly check for stalled notifications. Following a publication starts no scheduled fetching, generation or analysis.
+4. `POST /reader/inspect` takes a public HTTPS address only after an explicit click. It checks each redirect, limits downloads and extracts plain text and advertised feed links. Using the passage and following the publication are separate actions.
+5. The service worker intercepts multipart shares into a random one-use cache entry. Unclaimed files stop opening after ten minutes and are cleared on the next file share. Text shares travel in the URL fragment. Treat browser history and the signed-in device as private. `POST /reader/import` streams a conversion response and pins accounting with `waitUntil`. No server draft survives a disconnect. Saving a selection uses the existing revision-checked shelf endpoint.
+6. `shared/source-catalog.ts` defines instructions and IDs. Add a matching branch to `integrations/reader-accounts.ts` with a fixed origin, minimal scope, no redirects, bounded output and a fixture test. A successful sample read precedes storing the credential. Each AES-GCM envelope authenticates the owner and account or watch generation. Labels and service names are visible in D1. Saved notes and lessons are separate from encrypted credentials.
+7. The daily trigger in `personal.ts` runs only for the configured owner and enrolled sources. Each watch stores at most one encrypted excerpt. Removing or pausing deletes the watch. A generation check prevents a late fetch from restoring a removed selection. A failed refresh drops the previous excerpt. The reader hides snapshots older than 36 hours. The weekly notification cleanup remains independent. Young reader skips live inspection, conversions, previews and daily checks. It shares the owner's account.
 
 ### What happens when someone asks a question
 

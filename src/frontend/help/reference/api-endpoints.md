@@ -8,6 +8,24 @@ related:
 
 All API endpoints are mounted under `/api` and require authentication via Cloudflare Access headers.
 
+## Private reader sources
+
+The single-host Worker mounts the reader and health endpoints. The briefing reference below applies to split deployments. Source changes, previews, link reads and file conversion require owner access.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/reader/sources` | List permitted publications and accounts without credentials |
+| `POST` | `/api/reader/inspect` | Preview a public page and find a feed without subscribing |
+| `POST` | `/api/reader/import` | Convert multipart field `file` to a transient draft. Read the streamed JSON to completion |
+| `POST` | `/api/reader/sources` | Follow a public feed |
+| `POST` | `/api/reader/accounts` | Validate an account selection and store its encrypted credential |
+| `PATCH` or `DELETE` | `/api/reader/accounts/:id` or `/api/reader/sources/:id` | Pause, resume or remove |
+| `POST` | `/api/reader/sources/:id/preview` | Read up to six excerpts |
+| `PATCH` | `/api/reader/daily/:id` | Enroll or clear a daily selection with `enabled` |
+| `GET` | `/api/reader/daily` | Read recent selections independently of the shelf revision |
+
+## Compatibility deployment
+
 Both manual generation (`POST /api/briefing/generate`) and the scheduled cron trigger use the user's saved settings from `PATCH /api/settings` — so filter changes, model overrides, and relevance thresholds apply to every briefing run, not just the preview.
 
 ## Briefing

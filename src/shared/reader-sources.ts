@@ -1,10 +1,13 @@
 export interface ReadingSource {
   id: string;
   label: string;
-  kind: "publication" | "connection";
+  kind: "publication" | "connection" | "account";
+  daily?: boolean;
+  failed?: boolean;
+  service?: string;
   enabled: boolean;
 }
-export type SourceList = { canManage: boolean; sources: ReadingSource[] };
+export type SourceList = { canManage: boolean; sources: ReadingSource[]; accountsEnabled?: boolean };
 export type Excerpt = { title: string; text: string; url?: string };
 export type ReaderUsage = { canManage: boolean; estimated: number; limit: number };
 
@@ -25,3 +28,7 @@ export function isSourceLink(raw: string) {
     return false;
   }
 }
+
+export type LinkPreview = Excerpt & { url: string; feed?: string; kind: "article" | "feed" | "media" };
+export type Discovery = Excerpt & { publication: string; id: string };
+export const fileLimit = 8 * 1024 * 1024;

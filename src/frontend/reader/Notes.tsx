@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, FileText, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { nextDay, type Shelf } from "../../shared/reading";
@@ -14,8 +14,9 @@ export function Notes({
   today,
   canResearch,
   draft,
-  setDraft,
-}: SourceProps & { draft: Draft; setDraft: (draft: Draft) => void }) {
+  clear,
+  children,
+}: SourceProps & { draft: Draft; clear: () => void; children: React.ReactNode }) {
   const { hash } = useLocation();
   const navigate = useNavigate();
   const { text } = draft;
@@ -25,19 +26,18 @@ export function Notes({
   const [visible, setVisible] = useState(5);
   return (
     <div className="notebook">
-      <small>
-        Paste a thought, a link or a passage. Primer never opens links in notes.{" "}
-        {canResearch && s.audience !== "young" && "Only passages you choose for a lesson go to AI."}
-      </small>
+      {children}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (!text.trim()) return;
+          const id = crypto.randomUUID();
+          const teach = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "teach";
           update({
             first: purpose === "reference" ? s.first : false,
             notes: [
               {
-                id: crypto.randomUUID(),
+                id,
                 text: text.trim(),
                 source: draft.source,
                 purpose,
@@ -48,59 +48,12 @@ export function Notes({
             ],
             edition: null,
           });
-          setDraft({ text: "" });
+          clear();
           setMessage("Note added.");
-          if (hash) navigate("/sources", { replace: true });
+          if (teach) navigate("/ask?note=" + id, { replace: !!hash });
+          else if (hash || location.search) navigate("/sources", { replace: true });
         }}
       >
-        {draft.source && (
-          <div className="spread credit">
-            <a href={draft.source.url} className="under" target="_blank" rel="noreferrer">
-              {draft.source.label} <ArrowUpRight />
-            </a>
-            <button type="button" onClick={() => setDraft({ text })}>
-              Remove credit
-            </button>
-          </div>
-        )}
-        <textarea
-          rows={4}
-          maxLength={4000}
-          aria-label="Add a note"
-          placeholder="I’m learning how to photograph birds…"
-          value={text}
-          onChange={(e) => {
-            setDraft({ ...draft, text: e.target.value });
-            setMessage("");
-          }}
-        />
-        <div className="spread">
-          <label className="under">
-            <FileText /> Import text
-            <input
-              className="sr-only"
-              type="file"
-              accept=".txt,.md,text/plain,text/markdown"
-              onChange={async (e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                if (!file) return;
-                try {
-                  const t = await file.slice(0, 16000).text();
-                  setDraft({ text: t.slice(0, 4000) });
-                  setMessage(
-                    t.length > 4000
-                      ? "Only the first 4,000 characters are shown. Check before saving."
-                      : "Check the passage before saving.",
-                  );
-                } catch {
-                  setMessage("Couldn’t read the file. Try pasting the text.");
-                }
-              }}
-            />
-          </label>
-          <small>{text.length} / 4,000</small>
-        </div>
         <div className="choice">
           {purposes.map(([id, label]) => (
             <button type="button" aria-pressed={purpose === id} onClick={() => setPurpose(id)} key={id}>
@@ -128,8 +81,14 @@ export function Notes({
         <button type="submit" disabled={!text.trim() || s.notes.length >= 160} className="action">
           Add note <Plus />
         </button>
+        {canResearch && s.audience !== "young" && text.trim().length >= 80 && (
+          <button type="submit" value="teach" disabled={s.notes.length >= 160} className="under">
+            Save &amp; ask about this <ArrowRight />
+          </button>
+        )}
         <small role="status">{s.notes.length >= 160 ? "Remove a note to add more." : message}</small>
       </form>
+      {s.notes.length > 0 && <h2 id="notebook">Your notebook</h2>}
       {s.notes.slice(0, visible).map((n) => (
         <div className="note" key={n.id}>
           <div className="spread">

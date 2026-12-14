@@ -103,12 +103,13 @@ export async function apiGet<T>(path: string): Promise<T> {
 
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   if (localDemo) return preview<T>("POST", path, body);
-  const maxRetries = 2;
+  const multipart = body instanceof FormData;
+  const maxRetries = multipart || path === "/reader/accounts" ? 0 : 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const res = await fetch(resolvePath(path), {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: body ? JSON.stringify(body) : undefined,
+      headers: authHeaders(multipart ? undefined : { "Content-Type": "application/json" }),
+      body: multipart ? body : body ? JSON.stringify(body) : undefined,
     });
     if (res.ok) {
       return res.json() as Promise<T>;

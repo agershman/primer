@@ -7,6 +7,7 @@ import { userContext } from "./middleware/user-context.js";
 import { readerSourcesRoutes } from "./routes/reader-sources.js";
 import { readingRoutes } from "./routes/reading.js";
 import { systemHealthRoutes } from "./routes/system/health.js";
+import { refreshDaily } from "./services/sources/daily.js";
 import type { Env } from "./types.js";
 
 // Mount only reader endpoints. The compatibility API and briefing pipeline
@@ -48,11 +49,13 @@ export async function personalFetch(request: Request, env: Env, ctx: ExecutionCo
   }
   if (url.pathname === "/share" && request.method === "POST") {
     if (
-      !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
-      Number(request.headers.get("content-length") ?? 0) > 48000
+      !/^(application\/x-www-form-urlencoded|multipart\/form-data)/.test(request.headers.get("content-type") ?? "") ||
+      Number(request.headers.get("content-length") ?? 0) > 8500000
     )
       return new Response("Share text or a link", { status: 400 });
     const fields = await request.formData();
+    if (fields.get("attachment") instanceof File)
+      return Response.redirect(url.origin + "/sources#shareError=failed", 303);
     const contents = [
       ...new Set(
         ["title", "text", "url"].map((key) => fields.get(key)).filter((v) => typeof v === "string" && v.trim()),
@@ -73,7 +76,7 @@ export async function personalFetch(request: Request, env: Env, ctx: ExecutionCo
 export default {
   fetch: personalFetch,
   async scheduled(event: ScheduledEvent, env: Env) {
-    // Reading a feed is always explicit. Only the weekly cleanup runs unattended.
+    if (event.cron === "0 10 * * *") return refreshDaily(env);
     if (event.cron !== "0 3 * * SUN") return;
     const users = await env.DB.prepare("SELECT id FROM users").all<{ id: string }>();
     for (const { id } of users.results) await reapStuckNotifications(env.DB, id);

@@ -1,9 +1,13 @@
 import { type Excerpt, isSourceLink, type SourceList } from "../../shared/reader-sources.js";
+import { account, accounts, watches } from "../db/reader-sources.js";
 import { listSourceInstances } from "../db/source-instance-queries.js";
+import { boundedText } from "../integrations/bounded-text.js";
 import { type FeedItem, parseFeed } from "../integrations/feeds.js";
 import type { LLMClient } from "../integrations/llm/types.js";
+import { type AccountInput, accountExcerpts } from "../integrations/reader-accounts.js";
 import { sourceRegistry, type WorkContextItem } from "../sources/index.js";
 import type { Env, UserContext } from "../types.js";
+import { unseal } from "./sources/vault.js";
 
 // Providers are shared with older jobs that can analyze source material.
 // A preview must never be able to send it to a model, even by accident.
@@ -12,16 +16,32 @@ function noInference(): never {
 }
 const previewClient: LLMClient = { createMessage: noInference, streamMessage: noInference, generateJson: noInference };
 const maxExcerpts = 6;
-const maxBytes = 1_000_000;
+type SourceUser = Pick<UserContext, "userId" | "email" | "settings" | "isAdmin">;
 
-export async function listSources(env: Env, user: UserContext): Promise<SourceList> {
+export async function listSources(env: Env, user: SourceUser): Promise<SourceList> {
   if (!user.isAdmin) return { canManage: false, sources: [] };
   const enabledIds: string[] = user.settings.enabledSourceIds ?? [];
-  const publications = await listSourceInstances(env.DB);
+  const [publications, linked, following] = await Promise.all([
+    listSourceInstances(env.DB),
+    accounts(env.DB, user.userId),
+    watches(env.DB, user.userId),
+  ]);
+  function schedule(id: string) {
+    const row = following.find((w) => w.source_id === id);
+    return row ? { daily: true, failed: !!row.failed } : {};
+  }
   return {
     canManage: true,
+    ...(env.READER_VAULT_KEY ? { accountsEnabled: true } : {}),
     sources: [
-      ...publications.map(({ id, label, enabled }) => ({ id, label, enabled, kind: "publication" as const })),
+      ...linked.map((row) => ({ ...row, ...schedule(row.id) })),
+      ...publications.map(({ id, label, enabled }) => ({
+        id,
+        label,
+        enabled,
+        ...schedule(id),
+        kind: "publication" as const,
+      })),
       ...sourceRegistry
         .getSingletons(env)
         .map(({ id, name }) => ({ id, label: name, enabled: enabledIds.includes(id), kind: "connection" as const })),
@@ -38,22 +58,7 @@ async function readPublication(url: string) {
     signal: AbortSignal.timeout(7000),
     headers: { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
   });
-  if (!res.ok || !res.body) throw Error("Could not open publication");
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let xml = "",
-    size = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      throw Error("Publication too large");
-    }
-    xml += decoder.decode(value, { stream: true });
-  }
-  return parseFeed(xml + decoder.decode(), "rss", maxExcerpts);
+  return parseFeed(await boundedText(res), "rss", maxExcerpts);
 }
 
 function plain(raw = "", limit = 3500) {
@@ -74,7 +79,13 @@ function excerpt(item: WorkContextItem | FeedItem): Excerpt {
   };
 }
 
-export async function previewSource(env: Env, user: UserContext, id: string): Promise<Excerpt[] | null> {
+export async function previewSource(env: Env, user: SourceUser, id: string): Promise<Excerpt[] | null> {
+  if (id.startsWith("acc-")) {
+    const row = await account(env.DB, user.userId, id);
+    if (!row) return null;
+    const input = await unseal<AccountInput>(env, "account:" + user.userId + ":" + row.id, row.secret);
+    return (await accountExcerpts(input)).slice(0, maxExcerpts);
+  }
   const row = (await listSourceInstances(env.DB)).find((feed) => feed.id === id);
   if (row && !row.enabled) return null;
   if (row?.kind === "rss") return (await readPublication(row.url ?? "")).map(excerpt);

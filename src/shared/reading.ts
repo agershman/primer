@@ -54,11 +54,11 @@ export function preferences(state: Shelf, today: string) {
   );
 }
 
-export function pickEdition(lessons: Lesson[], state: Shelf, today: string) {
+export function pickEdition(lessons: Lesson[], state: Shelf, today: string, discovery = "") {
   const choices = lessons.filter((l) => !state.muted.includes(l.id));
   if (!choices.length) return undefined;
   const available = choices.some((l) => !state.history[l.id]) ? choices.filter((l) => !state.history[l.id]) : choices;
-  const preferred = preferences(state, today);
+  const preferred = preferences(state, today) + " " + discovery;
   const match = chooseLesson(available, preferred);
   if (match) return match;
   const ranked = available.filter((l) => state.interests.includes(l.trail));

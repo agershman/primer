@@ -26,6 +26,29 @@ export function useShelf() {
       active = false;
     };
   }, []);
+  // Refresh only suggestions. A background response must never overwrite a local edit.
+  const dailyRevision = useRef(0);
+  const refreshDaily = useCallback(async () => {
+    const revision = ++dailyRevision.current;
+    if (!current.current || current.current.audience === "young") return;
+    try {
+      const discoveries = await apiGet<NonNullable<ReaderData["discoveries"]>>("/reader/daily");
+      if (revision === dailyRevision.current) setData((prev) => prev && { ...prev, discoveries });
+    } catch {
+      /* Keep the last successful edition if temporarily offline. */
+    }
+  }, []);
+  useEffect(() => {
+    const wake = () => {
+      if (!document.hidden) void refreshDaily();
+    };
+    document.addEventListener("visibilitychange", wake);
+    const timer = window.setInterval(wake, 3600000);
+    return () => {
+      document.removeEventListener("visibilitychange", wake);
+      window.clearInterval(timer);
+    };
+  }, [refreshDaily]);
   const update = useCallback<Update>((changes) => {
     if (!current.current) return;
     const state = { ...current.current, ...changes };
@@ -59,5 +82,5 @@ export function useShelf() {
   function include(lesson: Lesson) {
     setData((prev) => prev && { ...prev, lessons: [lesson, ...prev.lessons.filter((l) => l.id !== lesson.id)] });
   }
-  return { data, update, include, error, pending };
+  return { data, update, include, error, pending, refreshDaily };
 }

@@ -8,7 +8,8 @@ type Replies = Record<string, unknown>;
 // fail closed instead of silently exercising an external service.
 export async function mockApi(page: Page, overrides: Replies = {}) {
   const replies: Replies = {
-    "/api/reader": { state: emptyShelf, revision: 0, lessons: [], canResearch: true, canManageSources: true },
+    "/api/reader": { state: emptyShelf, revision: 0, lessons: [], canResearch: true, canManageSources: true, canConnect: true },
+    "/api/reader/daily": [],
     "/api/reader/state": { revision: 1 },
     "/api/reader/usage": { estimated: 0.012, limit: 10, canManage: true },
     "/api/reader/sources": { sources: [], canManage: true },

@@ -22,6 +22,16 @@ bun run deploy:personal
 
 The release command runs the local quality checks and deploys the built assets with the API. Database changes are separate. Record the Worker version and Git commit. For a dry run, build and run `bun run wrangler deploy --dry-run --config wrangler.personal.toml`.
 
+### Enable account connections and daily updates
+
+Apply `0012_reader_sources.sql` before the new Worker runs. After initial deployment, check `bun run wrangler secret list --config wrangler.personal.toml`. Only for a new installation with no existing `READER_VAULT_KEY`, provision a random 32-byte key once.
+
+```sh
+openssl rand -base64 32 | bun run wrangler secret put READER_VAULT_KEY --config wrangler.personal.toml
+```
+
+Keep this secret across deployments. Replacing it without re-encrypting records makes existing account credentials and daily snapshots unreadable. If lost, disconnect and reconnect each account and re-enable daily updates. Leave the key absent to disable these features. Never commit the key, add it to frontend variables or use a real credential in tests.
+
 ## Acceptance and recovery
 
 - Open a private browser window. Test `/`, `/sources`, `/work`, `/api/reader` and `/fieldnotes.webp`. Each should require Access. Verify the application domain, audience, one identity provider and exact-email policy in Zero Trust. Check that preview URLs are disabled.
@@ -31,8 +41,8 @@ The release command runs the local quality checks and deploys the built assets w
 
 ## Runtime and privacy
 
-The collection and daily selection use no model. Setting `ENABLE_READER_AI = "false"` disables reader research. Generation uses Llama 3.3 70B Fast through Workers AI. The same model reviews drafts in a separate call. A request consumes one of ten daily attempts even when a source check fails. Concurrent jobs can finish after the estimated monthly threshold. This threshold is an application check, not a Cloudflare billing limit. Narration uses Cloudflare audio with browser speech as a fallback. A browser or device may use a network speech service for dictation or playback.
+The collection and daily selection use no model. Setting `ENABLE_READER_AI = "false"` disables reader research and server file conversion. Text imports stay local until saved. Cloudflare converts supported documents, Gemma reads photos and Whisper transcribes audio. File conversion attempts are limited separately from research. Image and audio inference contribute to the in-app estimate. Generation uses Llama 3.3 70B Fast through Workers AI. The same model reviews drafts in a separate call. A request consumes one of ten daily attempts even when a source check fails. Concurrent jobs can finish after the estimated monthly threshold. This threshold is an application check, not a Cloudflare billing limit. Narration uses Cloudflare audio with browser speech as a fallback. A browser or device may use a network speech service for dictation or playback.
 
 Research stores lessons, their originating questions and selected source material in D1. Removing a note does not erase a copy already included in a lesson. The shelf returns the most recent 500 generated lessons. Time limits on notes affect recommendations only. Avoid importing material you cannot share with the configured services. An audience setting changes the reading experience and provides no account isolation.
 
-Set `crons = ["0 3 * * SUN"]` in the local personal configuration. The only scheduled task marks stalled notifications. No briefing generation or provider scans run automatically. When upgrading, check the deployed trigger list after publishing. Review the estimate in Your world → AI usage. [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) are the billing references.
+Set `crons = ["0 3 * * SUN", "0 10 * * *"]` in the local personal configuration. The weekly job marks stalled notifications. The daily job checks up to eight explicitly selected sources without AI. No provider is enrolled by default. With a test feed, verify opt-in, preview and clearing a snapshot after pausing. When upgrading, check the deployed trigger list after publishing. Review the estimate in Your world → AI usage. [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) are the billing references.

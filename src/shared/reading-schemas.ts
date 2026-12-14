@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isSourceLink } from "./reader-sources.js";
+import { type Discovery, isSourceLink } from "./reader-sources.js";
 
 const key = z.string().regex(/^[a-z0-9-]{1,80}$/);
 const day = z.iso.date();
@@ -73,4 +73,6 @@ export type ReaderData = {
   lessons: Lesson[];
   canResearch: boolean;
   canManageSources: boolean;
+  canConnect?: boolean;
+  discoveries?: Discovery[];
 };
