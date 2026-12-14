@@ -6,6 +6,18 @@ Try “How do I photograph birds in flight?” Primer first looks for a related 
 
 If research is available, **Research this question** sends your question to Cloudflare AI. Suggested article titles go to English Wikipedia. Use this option for public topics only. For private material, start with **Bring a source**.
 
+## When does a lesson appear?
+
+Open **Today** after choosing interests in **Your world** or adding a source. **Learn from** lists your interests, active notes and enabled sources. The suggestions and the illustrated collection are available without an AI request.
+
+- Pick a public interest to see a proposed question. Edit it or choose **Create lesson**. Public research uses Cloudflare AI and English Wikipedia.
+- Pick a source and choose **See excerpts now** for an on-demand preview. Select a passage of at least 80 characters and choose **Create lesson**. Cloudflare AI checks the draft against that passage alone. A copy stays in the lesson even after you disconnect the source.
+- For a note, choose **Guide my edition** or **Explore later** to put it on Today. Short notes can help match a collection item. Private notes never start a web lookup.
+
+**Your world → Morning lesson** starts at **Only when I ask**. On the personal deployment, you can allow one attempt each day at 10:00 UTC. **Daily from public interests** rotates through your interests. Keep personal information out of that list. **Daily from interests and daily sources** first considers a fresh excerpt from a source marked **Keep me up to date**. It falls back to a public interest if no new usable excerpt is available. Saved notes are excluded.
+
+A morning request shares the daily and monthly limits with manual research. A failed source check or a quota stop can leave you without a new lesson. Primer skips duplicate requests, empty selections and Young reader. Switch to **Only when I ask** to stop scheduled lessons, or **Pause cloud AI** to stop all new inference. A completed lesson appears on Today and in Trails.
+
 ## Bring your own material
 
 Open **Your world → Your sources**, or tap **Bring a source** on the question page.
@@ -37,7 +49,7 @@ These connections use provider keys. If a service requires administrator approva
 
 Open **Following**. **See excerpts** checks a source once without AI. **Original** opens an available source link. **Use this passage** opens a draft you can edit. To start from a direct public HTTPS RSS or Atom address, use the feed form below the list.
 
-**Keep me up to date** starts off. Choose it for up to eight feeds or connected accounts. At 10:00 UTC the private edition checks each selected source and keeps its leading excerpt for Today. If the source has not changed, you can see the same item again. The words help match lessons already in your collection. No AI lesson runs in the background. The excerpt represents the source's claim and may be wrong.
+**Keep me up to date** starts off. Choose it for up to eight feeds or connected accounts. At 10:00 UTC the private edition checks each selected source and keeps its leading excerpt for Today. If the source has not changed, you can see the same item again. The words help match lessons already in your collection. A daily check alone never writes a lesson. Morning lessons require separate consent. The excerpt represents the source's claim and may be wrong.
 
 Uncheck to clear a daily excerpt. **Pause** also stops previews. Resuming leaves daily checks off. **Unfollow** or **Disconnect** removes the subscription or saved key. Saved passages remain. To revoke a provider token completely, revoke it at the provider too.
 

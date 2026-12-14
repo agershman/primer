@@ -6,6 +6,7 @@ import { parseBody } from "../../shared/schemas.js";
 import { createNotification, transitionNotification } from "../db/notifications-queries.js";
 import { readerPaused, reserveReaderCall } from "../db/reader-budget.js";
 import { readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
+import { listSources } from "../services/reader-sources.js";
 import { ReaderError, researchLesson, researchReady } from "../services/reading.js";
 import { dailyPicks } from "../services/sources/daily.js";
 import { audioCostUsd, generateTtsResponse, resolveTtsModel } from "../services/tts.js";
@@ -13,13 +14,19 @@ import type { Env, UserContext } from "../types.js";
 import { userToday } from "../util/time.js";
 
 type AppEnv = { Bindings: Env; Variables: { user: UserContext } };
+async function sourceUpdates(env: Env, user: UserContext, young: boolean) {
+  if (!user.isAdmin || young) return { following: [], discoveries: [] };
+  const following = (await listSources(env, user)).sources.filter((s) => s.enabled);
+  const discoveries = following.some((s) => s.daily) ? await dailyPicks(env, user, { following }) : [];
+  return { following, discoveries };
+}
 export const readingRoutes = new Hono<AppEnv>();
 readingRoutes.get("/reader", async (c) => {
   const user = c.get("user");
   const [shelf, lessons] = await Promise.all([readShelf(c.env.DB, user.userId), readLessons(c.env.DB, user.userId)]);
   return c.json({
     ...shelf,
-    discoveries: shelf.state.audience === "young" ? [] : await dailyPicks(c.env, user),
+    ...(await sourceUpdates(c.env, user, shelf.state.audience === "young")),
     lessons,
     canResearch: researchReady(c.env),
     aiPaused: await readerPaused(c.env.DB, user.userId),
@@ -30,6 +37,15 @@ readingRoutes.get("/reader", async (c) => {
 readingRoutes.get("/reader/daily", async (c) => {
   const user = c.get("user");
   const shelf = await readShelf(c.env.DB, user.userId);
+  if (c.req.query("edition") === "1") {
+    const young = shelf.state.audience === "young";
+    const id = "morning-" + new Date().toISOString().slice(0, 10);
+    const morningLesson =
+      user.isAdmin && !young && shelf.state.morning && shelf.state.morning !== "off"
+        ? ((await readLesson(c.env.DB, user.userId, id)) ?? null)
+        : null;
+    return c.json({ ...(await sourceUpdates(c.env, user, young)), morningLesson });
+  }
   return c.json(shelf.state.audience === "young" ? [] : await dailyPicks(c.env, user));
 });
 readingRoutes.post("/reader/state", async (c) => {
@@ -50,12 +66,13 @@ readingRoutes.post("/reader/research", async (c) => {
   if (!req.ok) return c.json(req.error, 400);
   const { DB: db } = c.env;
   const user = c.get("user");
-  const { id, question, audience, noteId } = req.data;
+  const { id, question, audience, noteId, excerpt } = req.data;
   const stored = await readShelf(db, user.userId);
   if (stored.state.audience === "young" || audience === "young")
     return c.json({ error: "This profile uses the edited collection." }, 403);
   const note = noteId ? stored.state.notes.find((n) => n.id === noteId) : undefined;
-  const passage = note?.text;
+  if (excerpt && !user.isAdmin) return c.json({ error: "Only the owner can use connected sources." }, 403);
+  const passage = note?.text ?? excerpt?.text;
   if (noteId && (!passage || passage.length < 80))
     return c.json({ error: "A saved passage of at least 80 characters is required." }, 400);
   const notice = await createNotification(db, user.userId, {
@@ -75,7 +92,7 @@ readingRoutes.post("/reader/research", async (c) => {
         audience,
         day: userToday(user.timezone),
         passage,
-        source: note?.source,
+        source: excerpt?.url ? { label: excerpt.title, url: excerpt.url } : note?.source,
       });
     } catch (e) {
       error = e instanceof ReaderError ? e.message : "Research is unavailable right now.";

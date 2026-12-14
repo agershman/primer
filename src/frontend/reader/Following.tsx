@@ -181,8 +181,8 @@ export function Following({
                   : source.failed
                     ? "Couldn’t check this source. Check access or preview it again."
                     : source.daily
-                      ? "Checked daily for your edition. Uncheck to discard the cached excerpt."
-                      : "Allow a daily check. The latest excerpt is stored encrypted for Today. No automatic AI requests."}
+                      ? "Checked at 10:00 UTC. Morning lessons can use it if you opt in under Your world."
+                      : "Off means on demand. Turn on to save an encrypted excerpt for Today at 10:00 UTC each day. AI uses it only if you ask or opt into morning lessons from daily sources."}
               </small>
             </div>
           )}

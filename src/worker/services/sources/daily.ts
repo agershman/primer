@@ -1,4 +1,4 @@
-import type { Discovery, Excerpt } from "../../../shared/reader-sources.js";
+import type { Discovery, Excerpt, ReadingSource } from "../../../shared/reader-sources.js";
 import { saveWatch, watches, watchOwners } from "../../db/reader-sources.js";
 import { readShelf } from "../../db/reading.js";
 import type { Env, UserContext } from "../../types.js";
@@ -37,16 +37,24 @@ export async function refreshDaily(env: Env) {
   }
 }
 
-export async function dailyPicks(env: Env, user: UserContext): Promise<Discovery[]> {
+export async function dailyPicks(
+  env: Env,
+  user: Pick<UserContext, "userId" | "email" | "isAdmin" | "settings">,
+  options: { checkedOn?: string; following?: ReadingSource[] } = {},
+): Promise<Discovery[]> {
   if (!user.isAdmin || !env.READER_VAULT_KEY) return [];
   const rows = (await watches(env.DB, user.userId)).filter(
-    (w) => w.snapshot && w.checked_at && Date.parse(w.checked_at.replace(" ", "T") + "Z") > Date.now() - 36 * 3600000,
+    (w) =>
+      w.snapshot &&
+      w.checked_at &&
+      (!options.checkedOn || w.checked_at.slice(0, 10) === options.checkedOn) &&
+      Date.parse(w.checked_at.replace(" ", "T") + "Z") > Date.now() - 36 * 3600000,
   );
   if (!rows.length) return [];
-  const list = await listSources(env, user);
+  const sources = options.following ?? (await listSources(env, user)).sources;
   const items: Discovery[] = [];
   for (const row of rows) {
-    const source = list.sources.find((s) => s.id === row.source_id && s.enabled);
+    const source = sources.find((s) => s.id === row.source_id && s.enabled && s.daily);
     if (!source || !row.snapshot) continue;
     try {
       const [entry] = await unseal<Excerpt[]>(env, "daily:" + user.userId + ":" + row.generation, row.snapshot);

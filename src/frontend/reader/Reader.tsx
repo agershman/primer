@@ -2,6 +2,7 @@ import { ArrowRight, Bookmark, BookOpen, Layers, NotebookPen, PenLine, Route, Us
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { collection } from "../../shared/collection";
+import { editionChoices } from "../../shared/edition";
 import { type Lesson, nextDay, pickEdition, type Shelf } from "../../shared/reading";
 
 import { Article } from "./Article";
@@ -35,7 +36,12 @@ export function Reader() {
   const [back, setBack] = useState(false);
   const state = data?.state;
   const discoveries = state?.audience === "young" ? [] : (data?.discoveries ?? []);
+  const choices = state ? editionChoices(state, today, data?.following, discoveries) : [];
   const lessons = state?.audience === "young" ? collection : [...collection, ...(data?.lessons ?? [])];
+  const morning = lessons.find(
+    (l) => l.generated && l.date === today && l.id.startsWith("morning-") && !state?.muted.includes(l.id),
+  );
+  const welcome = state?.first && !choices.length && !morning;
   const byId = (id: string | null) => lessons.find((l) => l.id === id);
   const due = lessons
     .filter((l) => state?.history[l.id] && state.history[l.id].due <= today)
@@ -51,7 +57,9 @@ export function Reader() {
     };
   }, []);
   useEffect(() => {
-    if (path !== "/world" || hash !== "#ai-usage") window.scrollTo(0, 0);
+    if (path === "/world" && hash === "#morning") {
+      requestAnimationFrame(() => document.getElementById("morning")?.scrollIntoView());
+    } else if (path !== "/world" || hash !== "#ai-usage") window.scrollTo(0, 0);
     document.title =
       path === "/"
         ? "Primer"
@@ -64,7 +72,7 @@ export function Reader() {
       .map(([key]) => byId(key))
       .find(Boolean);
   useEffect(() => {
-    if (path !== "/" || !state || (state.first && !discoveries.length) || state.edition === today) return;
+    if (path !== "/" || !state || welcome || state.edition === today) return;
 
     const away = !!(state.last && nextDay(state.last, 21) <= today);
     setBack(away);
@@ -79,7 +87,7 @@ export function Reader() {
         (next || pickEdition(lessons, state, today, discoveries.map((d) => d.title + " " + d.text).join(" ")))?.id ??
         null,
     });
-  }, [path, state, lessons, recent, today, update, discoveries]);
+  }, [path, state, lessons, recent, today, update, discoveries, welcome]);
   function open(l: Lesson) {
     if (l.generated) include(l);
     setBack(false);
@@ -120,7 +128,7 @@ export function Reader() {
         </main>
       </div>
     );
-  const asking = path === "/ask" || (path === "/" && state.first && !discoveries.length);
+  const asking = path === "/ask" || (path === "/" && welcome);
   const current = /^\/read\/[a-z0-9-]+$/.test(path) ? byId(path.split("/")[2]) : undefined;
   const trailNames = Array.from(new Set(lessons.map((l) => l.trail)));
   function content(s: Shelf) {
@@ -179,6 +187,13 @@ export function Reader() {
     if (path === "/")
       return (
         <Today
+          morning={morning}
+          choices={choices}
+          open={open}
+          canResearch={!!data?.canResearch}
+          paused={!!data?.aiPaused}
+          canSchedule={!!data?.canManageSources}
+          saving={pending > 0 || !!error}
           discoveries={discoveries}
           recent={recent}
           feature={feature}

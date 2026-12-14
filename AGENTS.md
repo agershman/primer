@@ -11,6 +11,7 @@ The private Worker mounts the reader and health endpoints directly. `src/worker/
 | Add a published lesson | `src/shared/collection.ts`, stable ID, artwork index, reliable sources, three depths and a recall answer | `tests/unit/reading.test.ts` |
 | Change review dates or recommendations | Pure functions in `src/shared/reading.ts` | Calendar, skipped, expired and reference-only cases |
 | Reader UI | `src/frontend/reader/`. Keep the shell thin. Use `useShelf` for queued writes | `tests/e2e/reader.spec.ts` on narrow and wide viewports |
+| Personal recommendations and morning lessons | `shared/edition.ts`, `reader/LessonBuilder.tsx`, `worker/services/morning.ts` | `tests/unit/edition.test.ts`, `tests/e2e/today.spec.ts` and both reader integration suites |
 | Reader API | `routes/reading.ts` for HTTP, `services/reading.ts` for inference, `db/reading.ts` for scoped SQL, `integrations/wikipedia.ts` for public evidence | `tests/integration/reader.test.ts` |
 | Cloud AI limits | `worker/db/reader-budget.ts`, `frontend/reader/Usage.tsx` and [reader budget](dev-docs/architecture.md#reader-budget). Reserve before each provider call. Never send work if a reservation fails | `tests/integration/reader-budget.test.ts` and `tests/e2e/reader-budget.spec.ts` |
 | Sources and usage | `reader/Sources.tsx`, `reader/Following.tsx`, `routes/reader-sources.ts`, `services/reader-sources.ts` and `shared/reader-sources.ts` | `tests/integration/reader.test.ts` and `tests/e2e/onboarding-and-toggles.spec.ts` |
@@ -67,7 +68,7 @@ These are not stylistic preferences — they are contract-level rules with CI ch
 - **Use `apiGet` / `apiPost` / `apiPatch` / `apiDelete` from `src/frontend/utils/api.ts`. NEVER call `fetch("/api/...")` directly.** The helpers attach `X-Client-Timezone` (read by the worker's user-context middleware) and apply uniform 503 retry semantics. Pinned by [`tests/unit/api-helper-usage.test.ts`](tests/unit/api-helper-usage.test.ts) — bypass and CI fails. The two allowed exceptions (`utils/api.ts` itself and `useChat.ts` for SSE) are listed there.
 
 - Use the design tokens in `reader/base.css` and `reader/reader.css`. Scope view rules to `.edition` and avoid raw Tailwind palette classes. Keep UI state inside React and persistent state in `useShelf`. Run the Vite production build to check the import boundary.
-- A publication or connection preview requires an explicit request or an opted-in daily watch. Test pause, disconnect and late responses. Keep provider keys encrypted and out of browser responses. Pass plain text to a draft and let the reader choose what to keep. Never send preview data to a model, fetch arbitrary links from notes or prefill workplace-specific defaults.
+- A publication or connection preview requires an explicit request or an opted-in daily watch. Test pause, disconnect and late responses. Keep provider keys encrypted and out of browser responses. Pass plain text to a draft and let the reader choose what to keep. Preview and refresh must never call AI. Only use a selected passage on explicit creation or a fresh watch excerpt with separate morning consent. Never fetch arbitrary links from notes or prefill workplace-specific defaults.
 
 ### Backend
 

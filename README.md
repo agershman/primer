@@ -18,10 +18,12 @@ Open [localhost:5180](http://localhost:5180). The local Worker uses a test ident
 
 | Surface | What it does | Where to look |
 | --- | --- | --- |
-| Today and Ask | Suggest a published lesson or offer a separate research action | `/` and `/ask` |
+| Today and Ask | Create a checked lesson from an interest or passage, or read a collection pick | `/` and `/ask` |
 | Trails, Review and Saved | Explore a subject, practice recall and keep a reading list | `/trails`, `/review`, `/saved` |
 | Your world | Choose interests, reading depth and audience. Pause cloud AI, review narration counts and lower the $5 monthly estimate limit | `/world` |
 | Your sources | Paste a link, import a file, follow a publication or connect an account | `/sources` and [reading guide](dev-docs/usage.md) |
+
+Today suggests questions locally. **Create lesson** requests a new lesson. **Your world → Morning lesson** is off by default. On the personal Worker, optionally allow one attempt at 10:00 UTC from public interests or include new excerpts from daily sources. Connecting an account or selecting a daily check alone never authorizes inference.
 
 A private note can influence the daily selection through local word matching. Choose **Read link & find updates** to inspect a public page. Review a passage, save it and choose **Ask about this passage**. A generated lesson retains a copy of that passage. Public research sends a question to Cloudflare AI and looks up suggested article titles on English Wikipedia. A second model call checks the draft against the retrieved text. This can still miss mistakes. Inspect **How do we know?** for the evidence.
 

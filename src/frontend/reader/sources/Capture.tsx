@@ -14,12 +14,23 @@ type Props = {
   allowFeeds: boolean;
   canConvert: boolean;
   services: (selection?: Suggestion) => void;
+  onFollow: () => void;
   canConnect: boolean;
   fileInput: React.RefObject<HTMLInputElement | null>;
   shared: string;
 };
 
-export function Capture({ draft, setDraft, allowFeeds, canConvert, canConnect, services, fileInput, shared }: Props) {
+export function Capture({
+  onFollow,
+  draft,
+  setDraft,
+  allowFeeds,
+  canConvert,
+  canConnect,
+  services,
+  fileInput,
+  shared,
+}: Props) {
   const camera = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState("");
@@ -89,6 +100,7 @@ export function Capture({ draft, setDraft, allowFeeds, canConvert, canConnect, s
             : link.title.slice(0, 100),
       });
       setFollowed(true);
+      onFollow();
     } catch (e) {
       if (String(e).includes("409")) setFollowed(true);
       else setError("Couldn’t follow this publication.");

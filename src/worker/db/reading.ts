@@ -1,6 +1,12 @@
 // Bind the authenticated user in every query, including idempotency and audio reads.
 import { emptyShelf } from "../../shared/reading.js";
 import { type Lesson, shelfSchema } from "../../shared/reading-schemas.js";
+export function personalOwner(db: D1Database, email: string) {
+  return db
+    .prepare("SELECT id, email, timezone FROM users WHERE email=? COLLATE NOCASE AND is_admin=1")
+    .bind(email)
+    .first<{ id: string; email: string; timezone: string | null }>();
+}
 export async function readShelf(db: D1Database, userId: string) {
   const row = await db
     .prepare("SELECT revision,state FROM reading_shelves WHERE user_id=?")

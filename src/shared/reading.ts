@@ -36,17 +36,30 @@ export function reviewResult(
     answer: answer.trim().slice(0, 1500),
   };
 }
+const ignored = new Set(
+  "the this that which when with where what how why for can does from and are into about one use your their they will you learn more".split(
+    " ",
+  ),
+);
+export function terms(text: string) {
+  return new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => !ignored.has(w)));
+}
+export function overlap(words: Set<string>, text: string) {
+  return [...terms(text)].filter((w) => words.has(w)).length;
+}
 export function chooseLesson(lessons: Lesson[], text: string) {
-  const words = new Set(text.toLowerCase().match(/[a-z]{3,}/g) ?? []);
+  const words = terms(text);
   const ranked = lessons
-    .map((item) => ({ item, score: item.keywords.split(" ").filter((w) => w.length > 2 && words.has(w)).length }))
+    .map((item) => ({ item, score: overlap(words, item.keywords + " " + item.trail) }))
     .sort((a, b) => b.score - a.score);
   return ranked[0]?.score ? ranked[0].item : undefined;
 }
+export function activeNotes(state: Shelf, today: string) {
+  return state.notes.filter((n) => n.purpose !== "reference" && (!n.until || n.until >= today));
+}
 export function preferences(state: Shelf, today: string) {
   return (
-    state.notes
-      .filter((n) => n.purpose !== "reference" && (!n.until || n.until >= today))
+    activeNotes(state, today)
       .map((n) => n.text)
       .join(" ") +
     " " +

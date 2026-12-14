@@ -1,3 +1,4 @@
+import { morningLesson } from "../../src/worker/services/morning";
 // The reader has no public mode. A second tab, a different user, an
 // ungrounded answer, or a retry must not change the wrong person's shelf.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
@@ -262,4 +263,96 @@ it("accepts Atom excerpts, strips unsafe article URLs and caps preview bodies", 
   });
   expect((await request(path, {})).status).toBe(502);
   expect(run).not.toHaveBeenCalled();
+});
+
+it("uses the exact approved excerpt without fetching the article or adding its address to the prompt", async () => {
+  const excerpt = { title: "Birds", text: collection[0].body, url: "https://example.org/private/story" };
+  const body = { ...inputs(), excerpt };
+  await request(); // The first local reader owns the deployment.
+  expect((await request("/research", body, "other@example.com")).status).toBe(403);
+  expect((await request("/research", { ...body, noteId: "unknown" })).status).toBe(400);
+  for (const invalid of [{ ...excerpt, url: "http://example.org/story" }, { ...excerpt, text: "short" }, null]) {
+    expect((await request("/research", { ...body, excerpt: invalid })).status).toBe(400);
+  }
+  expect(run).not.toHaveBeenCalled();
+  answers(collection[0], approved);
+  const res = await request<{ lesson: ReaderData["lessons"][number] }>("/research", body);
+  expect(res.data.lesson).toMatchObject({
+    passage: excerpt.text,
+    sources: [{ label: excerpt.title, url: excerpt.url }],
+  });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(run.mock.calls)).not.toContain(excerpt.url);
+  expect((await request()).data.state.notes).toEqual([]);
+});
+
+it("lists on-demand sources on Today without calling a provider and removes paused sources", async () => {
+  await db.prepare("DELETE FROM source_instances").run();
+  const {
+    data: { id },
+  } = await request<{ id: string }>("/sources", { url: "https://example.org/feed", label: "The journal" });
+  expect((await request()).data.following).toEqual([{ label: "The journal", id, kind: "publication", enabled: true }]);
+  expect((await request("", undefined, "other@example.com")).data.following).toEqual([]);
+  await request("/state", { revision: 0, state: { ...emptyShelf, audience: "young" } });
+  expect((await request()).data.following).toEqual([]);
+  await request("/state", { revision: 1, state: emptyShelf });
+  await request("/sources/" + id, { enabled: false }, owner, "PATCH");
+  expect((await request()).data.following).toEqual([]);
+  expect(run).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+const morning = () => morningLesson({ ...bindings, ALLOWED_EMAILS: owner });
+it("never schedules AI by default, for a different owner, under pause or for a young reader", async () => {
+  const state = { ...emptyShelf, interests: ["Photography"] };
+  await request("/state", { revision: 0, state });
+  await morning();
+  await request("/state", { revision: 1, state: { ...state, morning: "daily", audience: "young" } });
+  await morning();
+  await request("/state", { revision: 2, state: { ...state, morning: "interests" } });
+  await morningLesson({ ...bindings, ALLOWED_EMAILS: "other@example.com" });
+  await db.prepare("UPDATE user_settings SET reader_ai_paused=1").run();
+  await morning();
+  await db.prepare("UPDATE user_settings SET reader_ai_paused=0,budget_cap_monthly=0").run();
+  await morning();
+  expect(run).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(await db.prepare("SELECT * FROM reading_requests").first()).toBeNull();
+});
+it("creates at most one morning lesson per UTC day, without sending saved notes into public research", async () => {
+  const state = {
+    ...stored,
+    morning: "interests",
+    interests: ["Photography"],
+    notes: [{ ...stored.notes[0], purpose: "context", text: "Private content that must not leave" }],
+  };
+  await request("/state", { revision: 0, state });
+  answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+  await Promise.all([morning(), morning()]);
+  await morning();
+  expect(run).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(run.mock.calls)).not.toContain("Private content");
+  expect(JSON.stringify(run.mock.calls)).toContain("Photography");
+  const read = await request();
+  expect(read.data.lessons).toHaveLength(1);
+  const lesson = read.data.lessons[0];
+  expect(lesson.id).toMatch(/^morning-/);
+  expect((await request("/daily?edition=1")).data).toMatchObject({ morningLesson: lesson });
+  expect((await request("/daily?edition=1", undefined, "other@example.com")).data).toEqual({
+    morningLesson: null,
+    discoveries: [],
+    following: [],
+  });
+  expect(read.data.revision).toBe(1);
+  expect(read.data.state).toEqual(state);
+});
+it("does not retry a rejected morning lesson or silently publish an unrelated one", async () => {
+  await request("/state", { revision: 0, state: { ...emptyShelf, morning: "interests", interests: ["Photography"] } });
+  answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], { ...approved, supported: false });
+  await morning();
+  await morning();
+  expect(run).toHaveBeenCalledTimes(3);
+  expect((await request()).data.lessons).toEqual([]);
+  expect(await db.prepare("SELECT status FROM reading_requests").first()).toEqual({ status: "failed" });
 });

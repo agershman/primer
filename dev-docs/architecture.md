@@ -31,10 +31,16 @@
 6. `shared/source-catalog.ts` defines instructions and IDs. Add a matching branch to `integrations/reader-accounts.ts` with a fixed origin, minimal scope, no redirects, bounded output and a fixture test. A successful sample read precedes storing the credential. Each AES-GCM envelope authenticates the owner and account or watch generation. Labels and service names are visible in D1. Saved notes and lessons are separate from encrypted credentials.
 7. The daily trigger in `personal.ts` runs only for the configured owner and enrolled sources. Each watch stores at most one encrypted excerpt. Removing or pausing deletes the watch. A generation check prevents a late fetch from restoring a removed selection. A failed refresh drops the previous excerpt. The reader hides snapshots older than 36 hours. The weekly notification cleanup remains independent. Young reader skips live inspection, conversions, previews and daily checks. It shares the owner's account.
 
+### Today and scheduled generation
+
+`shared/edition.ts` builds choices from enabled sources, unexpired guidance and interests. The UI can request a preview using the same ID-based endpoint as Following. Public research, a saved note ID and an explicitly selected excerpt are separate input paths. The strict schema rejects invalid or mixed passage requests. An excerpt never triggers a fetch of its attribution URL.
+
+After refresh, `services/morning.ts` checks the owner and the optional shelf property `morning`. Absent or `off` means no automatic research. `interests` takes a public topic. `daily` can also take one previously unused watch excerpt checked that UTC day. Saved notes are always excluded. The preference is independent of daily source collection. A scheduled attempt uses `morning-YYYY-MM-DD` as its idempotency key in the same per-user claims table. Interactive research accepts UUIDs only. Rejections end the attempt without a second candidate. The job publishes a lesson without updating the shelf revision. A tab can refresh that result without overwriting unsaved edits.
+
 ### What happens when someone asks a question
 
 1. The browser searches the available lessons. Choosing one consumes no AI quota.
-2. For a new lesson the reader explicitly chooses public research or a saved passage. The API validates the audience and reads a selected note only for its owner. A missing note stops the request.
+2. For a manual lesson the reader explicitly chooses a public question, saved passage or selected excerpt. The API validates the audience and reads a selected note only for its owner. A missing note stops the request.
 3. The service reserves a request ID for the user and UTC day before inference. Public requests use topic titles to retrieve reference text. Passage requests skip public lookup entirely.
 4. The writer returns structured text. A separate verification call checks support, relevance and suitability. Invalid output or an unknown source index ends the attempt without publishing. Both calls use the same model, which can repeat an error.
 5. D1 writes the lesson and ready state together. The response streams whitespace until the final JSON. The notification records the outcome if the browser disconnects. Reopen Trails to see saved results.

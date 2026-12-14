@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lesson, ReaderData, Shelf } from "../../shared/reading";
+import type { DailyEdition } from "../../shared/reading-schemas";
 import { apiGet, apiPost } from "../utils/api";
 export type Update = (patch: Partial<Shelf>) => void;
 // Serialize writes in click order. A stale tab must never overwrite another device's changes.
@@ -32,8 +33,14 @@ export function useShelf() {
     const revision = ++dailyRevision.current;
     if (!current.current || current.current.audience === "young") return;
     try {
-      const discoveries = await apiGet<NonNullable<ReaderData["discoveries"]>>("/reader/daily");
-      if (revision === dailyRevision.current) setData((prev) => prev && { ...prev, discoveries });
+      const { discoveries, following, morningLesson: morning } = await apiGet<DailyEdition>("/reader/daily?edition=1");
+      if (revision === dailyRevision.current)
+        setData((prev) => {
+          if (!prev || prev.state.audience === "young") return prev;
+          const lessons =
+            morning && !prev.lessons.some((l) => l.id === morning.id) ? [morning, ...prev.lessons] : prev.lessons;
+          return { ...prev, discoveries, following, lessons };
+        });
     } catch {
       /* Keep the last successful edition if temporarily offline. */
     }

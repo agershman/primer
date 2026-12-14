@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Discovery, isSourceLink } from "./reader-sources.js";
+import { type Discovery, isSourceLink, type ReadingSource } from "./reader-sources.js";
 
 const key = z.string().regex(/^[a-z0-9-]{1,80}$/);
 const day = z.iso.date();
@@ -14,6 +14,7 @@ export const shelfSchema = z.object({
   audience,
   saved: z.array(key).max(2000),
   muted: z.array(key).max(2000),
+  morning: z.enum(["off", "interests", "daily"]).optional(),
   interests: z.array(z.string().trim().min(1).max(80)).max(50),
   notes: z
     .array(
@@ -40,12 +41,24 @@ export const shelfSchema = z.object({
 });
 export type Shelf = z.infer<typeof shelfSchema>;
 export const updateShelf = z.object({ revision: z.number().int().min(0), state: shelfSchema });
-export const exploreInput = z.object({
-  id: z.string().uuid(),
-  question: z.string().trim().min(2).max(350),
-  noteId: key.optional(),
-  audience,
-});
+export const exploreInput = z
+  .object({
+    id: z.string().uuid(),
+    question: z.string().trim().min(2).max(350),
+    noteId: key.optional(),
+    excerpt: z
+      .object({
+        title: z.string().trim().min(1).max(200),
+        text: z.string().trim().min(80).max(4000),
+        url: z.string().refine(isSourceLink).optional(),
+      })
+      .strict()
+      .optional(),
+    audience,
+  })
+  .strict()
+  .refine((request) => !(request.noteId && request.excerpt));
+export type ExploreInput = z.infer<typeof exploreInput>;
 export const lessonText = z.object({
   title: z.string().min(3).max(100),
   trail: z.string().min(2).max(60),
@@ -67,6 +80,7 @@ export type Lesson = z.infer<typeof lessonText> & {
   origin?: string;
   date?: string;
 };
+export type DailyEdition = { following: ReadingSource[]; discoveries: Discovery[]; morningLesson: Lesson | null };
 export type ReaderData = {
   state: Shelf;
   revision: number;
@@ -76,4 +90,5 @@ export type ReaderData = {
   canManageSources: boolean;
   canConnect?: boolean;
   discoveries?: Discovery[];
+  following?: ReadingSource[];
 };

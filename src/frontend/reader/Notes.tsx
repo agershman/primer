@@ -63,7 +63,7 @@ export function Notes({
         </div>
         <small>
           {purpose === "context"
-            ? "Primer looks for lessons that match the words in this note."
+            ? "Today will suggest related reading. With at least 80 characters you can also create a lesson from this note."
             : purpose === "reference"
               ? "Keep this in your notebook without changing daily picks."
               : "Keep a question for later and look for related lessons."}

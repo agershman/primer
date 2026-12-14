@@ -65,6 +65,15 @@ export function World({
       </Link>
       <section>
         <h2>Interests</h2>
+        {s.audience !== "young" && (
+          <p>
+            See a suggested question on{" "}
+            <Link className="under" to="/">
+              Today
+            </Link>{" "}
+            as soon as you add an interest. Choose Create lesson to research it.
+          </p>
+        )}
         <div className="chips">
           {choices.map((t) => (
             <button
@@ -105,6 +114,30 @@ export function World({
           </button>
         )}
       </section>
+      {canManageSources && canResearch && s.audience !== "young" && (
+        <section id="morning">
+          <h2>Morning lesson</h2>
+          <label>
+            When should Primer write?
+            <select
+              value={s.morning ?? "off"}
+              onChange={(e) => update({ morning: e.target.value as Shelf["morning"] })}
+            >
+              <option value="off">Only when I ask</option>
+              <option value="interests">Daily from public interests</option>
+              <option value="daily">Daily from interests and daily sources</option>
+            </select>
+          </label>
+          <p>
+            At 10:00 UTC each day, Primer can try one lesson within your AI limits. Use only public topics as interests.
+            Cloudflare AI uses the chosen topic to look up Wikipedia articles.
+          </p>
+          <small>
+            With daily sources, Cloudflare AI can use one new excerpt from a source marked Keep me up to date. It stays
+            with the lesson and skips web search. Notebook entries are never sent automatically.
+          </small>
+        </section>
+      )}
       <section>
         <h2>Reading preferences</h2>
         <p>Choose a starting point. You can change depth on any lesson.</p>
@@ -121,7 +154,12 @@ export function World({
             value={s.audience}
             onChange={(e) => {
               const audience = e.target.value as Shelf["audience"];
-              update({ audience, level: audience === "young" ? "simple" : s.level, edition: null });
+              update({
+                audience,
+                morning: audience === "young" ? "off" : s.morning,
+                level: audience === "young" ? "simple" : s.level,
+                edition: null,
+              });
             }}
           >
             {profiles.map(([id, label]) => (

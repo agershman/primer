@@ -7,6 +7,7 @@ import { userContext } from "./middleware/user-context.js";
 import { readerSourcesRoutes } from "./routes/reader-sources.js";
 import { readingRoutes } from "./routes/reading.js";
 import { systemHealthRoutes } from "./routes/system/health.js";
+import { morningLesson } from "./services/morning.js";
 import { refreshDaily } from "./services/sources/daily.js";
 import type { Env } from "./types.js";
 
@@ -76,7 +77,10 @@ export async function personalFetch(request: Request, env: Env, ctx: ExecutionCo
 export default {
   fetch: personalFetch,
   async scheduled(event: ScheduledEvent, env: Env) {
-    if (event.cron === "0 10 * * *") return refreshDaily(env);
+    if (event.cron === "0 10 * * *") {
+      await refreshDaily(env);
+      return morningLesson(env);
+    }
     if (event.cron !== "0 3 * * SUN") return;
     const users = await env.DB.prepare("SELECT id FROM users").all<{ id: string }>();
     for (const { id } of users.results) await reapStuckNotifications(env.DB, id);

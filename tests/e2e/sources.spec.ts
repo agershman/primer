@@ -112,7 +112,7 @@ test("pausing removes the daily suggestion without reloading the shelf", async (
     },
   });
   await page.goto("/");
-  await page.getByText(item.title).click();
+  await page.getByRole("link").filter({ hasText: item.title }).click();
   await expect(page.getByLabel("Add a note")).toHaveValue(item.text);
   await page.getByRole("button", { name: "Following" }).click();
   await page.getByText("Pause", { exact: true }).click();

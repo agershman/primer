@@ -1,3 +1,5 @@
+import { collection } from "../../src/shared/collection";
+import { morningLesson } from "../../src/worker/services/morning";
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { emptyShelf, type ReaderData } from "../../src/shared/reading";
@@ -232,4 +234,31 @@ it("a late response cannot restore a subscription after opt-out and re-enrollmen
     snapshot: null,
     checked_at: null,
   });
+});
+
+it("checking a watch alone never sends data to AI, explicit morning consent uses just the fresh excerpt", async () => {
+  const {
+    data: { id },
+  } = await request<{ id: string }>("/sources", { url: feed, label: "The garden" });
+  await request("/daily/" + id, { enabled: true }, owner, "PATCH");
+  outbound.mockResolvedValueOnce(new Response(xml.replace("Green", page)));
+  await cron();
+  const morning = () => morningLesson({ ...bindings, ALLOWED_EMAILS: owner });
+  await morning();
+  expect(run).not.toHaveBeenCalled();
+  await request("/state", { revision: 0, state: { ...emptyShelf, morning: "daily", interests: ["climbing"] } });
+  for (const response of [collection[0], { supported: true, relevant: true, safe: true, sources: [1] }]) {
+    run.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify(response) } }],
+      usage: { prompt_tokens: 230, completion_tokens: 132 },
+    });
+  }
+  await morning();
+  expect(outbound).toHaveBeenCalledTimes(1);
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(run.mock.calls)).not.toContain(url);
+  expect(JSON.stringify(run.mock.calls)).toContain(page);
+  const [lesson] = (await request()).data.lessons;
+  expect(lesson.passage).toContain(page);
+  expect(lesson.sources).toEqual([{ url, label: "Peas" }]);
 });

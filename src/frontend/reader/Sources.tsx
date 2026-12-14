@@ -99,6 +99,7 @@ export function Sources({
             key={epoch}
             draft={draft}
             setDraft={setDraft}
+            onFollow={refreshDaily}
             allowFeeds={allowFeeds}
             canConvert={allowFeeds && props.canResearch}
             services={showCatalog}
@@ -113,6 +114,7 @@ export function Sources({
           canConnect={canConnect}
           suggestion={suggestion}
           connected={() => {
+            refreshDaily();
             setTab("following");
             window.scrollTo(0, 0);
           }}

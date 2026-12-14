@@ -1,24 +1,27 @@
 import { ArrowRight, Check, Compass } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Discovery } from "../../shared/reader-sources";
-import { chooseLesson, type Lesson, pickEdition, preferences, type Shelf } from "../../shared/reading";
+import { chooseLesson, type Lesson, pickEdition, preferences } from "../../shared/reading";
 import { Art, Preview } from "./Illustration";
+import { type BuilderProps, LessonBuilder } from "./LessonBuilder";
 import { Listen } from "./Listen";
 import type { Update } from "./useShelf";
 
-type Props = {
+type Props = BuilderProps & {
   discoveries: Discovery[];
+  morning?: Lesson;
   recent?: Lesson;
   feature?: Lesson;
-  lessons: Lesson[];
-  state: Shelf;
   today: string;
   update: Update;
   back: boolean;
   onChoose: () => void;
 };
-export function Today({ discoveries, recent, feature, lessons, state, today, update, back, onChoose }: Props) {
-  const alternatives = lessons.filter((l) => l.id !== feature?.id && !state.muted.includes(l.id));
+export function Today(props: Props) {
+  const { discoveries, recent, feature, lessons, state, today, update, back, onChoose, choices } = props;
+  const alternatives = lessons.filter(
+    (l) => l.id !== props.morning?.id && l.id !== feature?.id && !state.muted.includes(l.id),
+  );
   const next = alternatives.find((l) => l.trail === feature?.trail && !state.history[l.id]);
   const change =
     alternatives.find((l) => l.trail !== feature?.trail && !state.history[l.id]) ??
@@ -27,7 +30,9 @@ export function Today({ discoveries, recent, feature, lessons, state, today, upd
     lessons,
     preferences(state, today) + " " + discoveries.map((d) => d.title + " " + d.text).join(" "),
   );
-  if (!feature)
+  const personalized = choices.length > 0;
+  const prominent = feature && (!personalized || feature.generated || relevant?.id === feature.id);
+  if (!feature && !personalized && !props.morning)
     return (
       <main className="measure">
         <h1>Find a new subject</h1>
@@ -51,52 +56,66 @@ export function Today({ discoveries, recent, feature, lessons, state, today, upd
           )}
         </div>
       )}
-      <div className="feature">
-        <div className="heading">
-          <div className="spread">
-            <span className="eyebrow">Today’s edition</span>
-            <Listen lesson={feature} level={state.level} />
+      {props.morning && props.morning.id !== feature?.id && (
+        <Preview lesson={props.morning} label="Your morning lesson" />
+      )}
+      {personalized && <LessonBuilder {...props} />}
+      {feature && prominent && (
+        <div className="feature">
+          <div className="heading">
+            <div className="spread">
+              <span className="eyebrow">
+                {feature.id === props.morning?.id
+                  ? "Your morning lesson"
+                  : feature.generated
+                    ? feature.passage
+                      ? "From a passage"
+                      : "Researched for you"
+                    : "Illustrated collection"}
+              </span>
+              <Listen lesson={feature} level={state.level} />
+            </div>
+            <h1>{feature.title}</h1>
+            <div className="meta">
+              {feature.trail}　·　{Math.max(1, Math.ceil((feature.body.length + feature.intro.length) / 900))} min read
+            </div>
           </div>
-          <h1>{feature.title}</h1>
-          <div className="meta">
-            {feature.trail}　·　{Math.max(1, Math.ceil((feature.body.length + feature.intro.length) / 900))} min read
-          </div>
-        </div>
-        <Link className="picture" to={"/read/" + feature.id} aria-label={"Read " + feature.title}>
-          <Art index={feature.art} />
-        </Link>
-        <div className="deck">
-          <p>{feature.intro}</p>
-          <Link className="action" to={"/read/" + feature.id}>
-            Read the lesson <ArrowRight />
+          <Link className="picture" to={"/read/" + feature.id} aria-label={"Read " + feature.title}>
+            <Art index={feature.art} />
           </Link>
-          <div className="spread hint">
-            <small>
-              {state.history[feature.id] ? (
-                <>
-                  <Check /> Reviewed
-                </>
-              ) : relevant?.id === feature.id ? (
-                "From your interests and sources"
-              ) : feature.generated ? (
-                "From your question"
-              ) : (
-                "Illustrated collection"
-              )}
-            </small>
-            <button
-              type="button"
-              onClick={() => {
-                onChoose();
-                update({ featured: pickEdition(alternatives, state, today)?.id ?? feature.id });
-              }}
-              disabled={!alternatives.length}
-            >
-              <Compass /> Another pick
-            </button>
+          <div className="deck">
+            <p>{feature.intro}</p>
+            <Link className="action" to={"/read/" + feature.id}>
+              Read the lesson <ArrowRight />
+            </Link>
+            <div className="spread hint">
+              <small>
+                {state.history[feature.id] ? (
+                  <>
+                    <Check /> Reviewed
+                  </>
+                ) : feature.generated ? (
+                  feature.date
+                ) : relevant?.id === feature.id ? (
+                  "A topic match"
+                ) : (
+                  "Today’s pick"
+                )}
+              </small>
+              <button
+                type="button"
+                onClick={() => {
+                  onChoose();
+                  update({ featured: pickEdition(alternatives, state, today)?.id ?? feature.id });
+                }}
+                disabled={!alternatives.length}
+              >
+                <Compass /> Another pick
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
       {discoveries.length > 0 && (
         <section className="dispatch">
           <div className="spread">
@@ -119,8 +138,12 @@ export function Today({ discoveries, recent, feature, lessons, state, today, upd
         </section>
       )}
       <div className="pair">
-        {change && <Preview lesson={change} label="A change of subject" />}
-        {next ? (
+        {feature && !prominent ? (
+          <Preview lesson={feature} label="Illustrated collection" />
+        ) : (
+          change && <Preview lesson={change} label="A change of subject" />
+        )}
+        {next && feature && prominent ? (
           <Preview lesson={next} label={"More in " + feature.trail} />
         ) : (
           <Link to="/ask" className="teaser">

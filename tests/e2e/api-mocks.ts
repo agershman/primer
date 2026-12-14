@@ -26,7 +26,7 @@ export async function mockApi(page: Page, overrides: Replies = {}) {
       canManageSources: true,
       canConnect: true,
     },
-    "/api/reader/daily": [],
+    "/api/reader/daily": {following:[], discoveries:[], morningLesson:null},
     "/api/reader/state": { revision: 1 },
     "/api/reader/usage": (body: object, method: string) => (method === "PATCH" ? Object.assign(usage, body) : usage),
     "/api/reader/sources": { sources: [], canManage: true },

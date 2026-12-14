@@ -1,10 +1,10 @@
 import { ArrowRight, Compass, NotebookPen } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { chooseLesson, type Lesson, type Shelf } from "../../shared/reading";
 import { DictationButton } from "../components/DictationButton";
-import { apiPost } from "../utils/api";
 import { Art } from "./Illustration";
+import { useResearch } from "./useResearch";
 
 type AskProps = {
   state: Shelf;
@@ -19,15 +19,7 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
   const note = state.notes.find((n) => n.id === noteId);
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const active = useRef(false);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
+  const { busy, error, setError, research } = useResearch(open);
   if (noteId !== null && (!note || state.audience === "young" || !canResearch || note.text.length < 80))
     return (
       <main className="measure">
@@ -45,25 +37,6 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
     setResult(false);
     setError("");
     setQuestion(t.slice(0, 350));
-  }
-  async function research() {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await apiPost<{ lesson?: Lesson; error?: string }>("/reader/research", {
-        id: crypto.randomUUID(),
-        question: typed,
-        audience: state.audience,
-        noteId: note?.id,
-      });
-      if (!active.current) return;
-      if (res.lesson) open(res.lesson);
-      else setError(res.error ?? "No lesson could be confirmed.");
-    } catch {
-      setError("We couldn’t finish the request. Check Trails or try again later.");
-    } finally {
-      setBusy(false);
-    }
   }
   return (
     <main className="welcome">
@@ -129,7 +102,12 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
                     ? "Cloudflare AI will use this passage and your question. No web lookup. A copy of the passage stays with the lesson."
                     : "For public questions only. Cloudflare AI reads your question and looks up related article titles on Wikipedia."}
                 </small>
-                <button type="button" className="action" disabled={busy} onClick={research}>
+                <button
+                  type="button"
+                  className="action"
+                  disabled={busy}
+                  onClick={() => research({ question: typed, audience: state.audience, noteId: note?.id })}
+                >
                   {busy ? "Reading and checking sources…" : note ? "Learn from this passage" : "Research this question"}{" "}
                   {!busy && <ArrowRight />}
                 </button>
