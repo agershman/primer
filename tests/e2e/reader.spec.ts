@@ -36,6 +36,7 @@ test("shared text becomes an editable draft until confirmed", async ({ page }) =
   expect(calls.byPath("/api/reader/state")).toHaveLength(0);
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByText("Note added.")).toBeVisible();
+  await expect(page.getByText("See it on Today")).toBeVisible();
   await expect.poll(() => calls.byPath("/api/reader/state").length).toBe(1);
   expect(calls.byPath("/api/reader/research")).toHaveLength(0);
 });

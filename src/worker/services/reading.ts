@@ -14,8 +14,22 @@ const safeTopic = z
   .trim()
   .min(2)
   .max(80)
-  .regex(/^[\p{L}\p{N} '&(),.-]+$/u);
-const plan = z.object({ topics: z.array(safeTopic).min(1).max(3), appropriate: z.boolean() });
+  .regex(/^[\p{L}\p{N} '&(),.+#–—’-]+$/u)
+  .refine((t) => !/\d{7,}/.test(t));
+// A bad suggestion should not erase other valid article titles. Never fall
+// back to the reader's question when the planner returns no usable title.
+const plan = z.object({
+  topics: z.array(z.unknown()).transform((values) => {
+    const titles = new Set<string>();
+    for (const value of values) {
+      const result = safeTopic.safeParse(typeof value === "string" ? value.replaceAll("_", " ") : value);
+      if (result.success) titles.add(result.data);
+      if (titles.size === 3) break;
+    }
+    return [...titles];
+  }),
+  appropriate: z.boolean(),
+});
 const checked = z.object({
   supported: z.boolean(),
   relevant: z.boolean(),
@@ -50,6 +64,7 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
   const claimed = await claimResearch(db, userId, id);
   if (!claimed)
     throw new ReaderError("Already submitted or today’s ten research requests have been used. Check your trails.");
+  let stage = passage ? "draft" : "topics";
   try {
     const client = llmClient(env);
     async function generate<T>(
@@ -87,11 +102,14 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
         "reader_topics",
       );
       if (!appropriate) throw new ReaderError("Try a general learning topic suitable for this reading profile.");
+      if (!topics.length) throw new ReaderError("No usable public topic was identified. Try naming a subject.");
+      stage = "references";
       evidence = await findEvidence(topics);
     }
     if (!evidence.length)
       throw new ReaderError("I couldn’t find enough reference material. Try a more specific topic.");
     const passages = evidence.map(({ title, excerpt }, i) => ({ number: i + 1, title, excerpt }));
+    stage = "draft";
     const draft = await generate(
       'Write an inviting short lesson for this audience using ONLY the supplied passages, in original words. Do not invent numbers, links, dates or unsupported examples. If the evidence cannot answer, return {}. Decline unsafe, sensitive, age-inappropriate or high stakes instructions by returning {}. Attribute reader-supplied claims to the passage. Plain text strings only, no citations or markdown. Return {"title":"short editorial headline","trail":"a broad subject","intro":"one sentence","simple":"plain language explanation","body":"two or three short paragraphs on the mechanism","deep":"one deeper detail supported by the passages","tryIt":"a safe thought experiment","question":"a specific recall question","answer":"supported explanation"}.',
       { question, audience, passages },
@@ -99,6 +117,7 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
       1450,
       "reader_write",
     );
+    stage = "verification";
     const verdict = await generate(
       'Audit this draft against the numbered references. Check EVERY factual claim, including all variants and the quiz. If unsupported, mark supported false. Reject unsafe, sensitive, inappropriate or misleading content. Check relevance to the question. Return {"supported":true,"relevant":true,"safe":true,"sources":[1]} using only numbers of passages that directly support the lesson.',
       { passages, question, audience, draft },
@@ -126,12 +145,20 @@ export async function researchLesson(env: Env, request: ResearchRequest): Promis
             url: evidence[n - 1].url,
           })),
     };
+    stage = "publication";
     await publishLesson(db, userId, lesson);
     return lesson;
   } catch (error) {
     await failResearch(db, userId, id);
     if (error instanceof ReaderError) throw error;
-    console.warn("[reading] research stopped", error instanceof Error ? error.name : "unknown");
+    console.warn("[reading] research stopped", stage, error instanceof Error ? error.name : "unknown");
+    if (stage === "topics")
+      throw new ReaderError("Primer couldn’t identify a public topic. Try a shorter, more specific question.");
+    if (stage === "references")
+      throw new ReaderError("Wikipedia couldn’t be reached. Try again later or choose a saved passage.");
+    if (stage === "publication")
+      throw new ReaderError("Primer couldn’t save the lesson. Check Trails before trying again.");
+    if (stage === "verification") throw new ReaderError("The source check couldn’t finish. No lesson was published.");
     throw new ReaderError("Research couldn’t be confirmed. Try a simpler question or open a published lesson.");
   }
 }

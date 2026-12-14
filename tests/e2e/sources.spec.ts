@@ -21,7 +21,8 @@ test("a pasted address stays private until opened and can be saved separately fr
   await expect(page.getByText("Added to Following")).toBeVisible();
   expect(calls.byPath("/api/reader/inspect")[0].body).toEqual({ url: item.url });
   expect(calls.byPath("/api/reader/state")).toHaveLength(0);
-  await page.getByText("Use this passage").click();
+  await page.getByRole("button", { name: "Use this passage" }).click();
+  await expect(page.getByText(/Choose Add note below/)).toBeVisible();
   await expect(page.getByLabel("Add a note")).toHaveValue(item.text);
   await page.getByText("Save & ask about this").click();
   await expect(page.getByLabel("Your question")).toBeVisible();

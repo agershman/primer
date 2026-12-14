@@ -356,3 +356,41 @@ it("does not retry a rejected morning lesson or silently publish an unrelated on
   expect((await request()).data.lessons).toEqual([]);
   expect(await db.prepare("SELECT status FROM reading_requests").first()).toEqual({ status: "failed" });
 });
+
+it("keeps valid public titles and resolves them through a second Wikipedia endpoint", async () => {
+  const fetches = vi.fn(async (input: string) => {
+    if (input.includes("/page/summary/")) throw Error("summary unavailable");
+    return Response.json({
+      query: { pages: [{ title: "Shutter speed", lastrevid: 345, extract: collection[0].body }] },
+    });
+  });
+  vi.stubGlobal("fetch", fetches);
+  answers(
+    { appropriate: true, topics: ["https://invalid.example/path", "Shutter_speed", "Shutter speed", "a@b.com", null] },
+    collection[0],
+    approved,
+  );
+  const { data } = await request<{ lesson: ReaderData["lessons"][number] }>("/research", inputs());
+  expect(data.lesson.sources[0].url).toBe("https://en.wikipedia.org/w/index.php?oldid=345");
+  expect(fetches).toHaveBeenCalledTimes(2);
+  expect(new URL(fetches.mock.calls[1][0]).searchParams.get("titles")).toBe("Shutter speed");
+  expect(run).toHaveBeenCalledTimes(3);
+});
+it("distinguishes an unusable plan from a reference outage without sending a raw question", async () => {
+  answers({ appropriate: true, topics: ["https://example.org/private"] });
+  const reply = await request<{ error: string }>("/research", inputs());
+  expect(reply.data.error).toContain("No usable public topic");
+  expect(fetch).not.toHaveBeenCalled();
+  answers({ appropriate: false, topics: ["Photography"] });
+  expect((await request<{ error: string }>("/research", inputs())).data.error).toContain("reading profile");
+  expect(fetch).not.toHaveBeenCalled();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("unavailable", { status: 503 })),
+  );
+  answers({ appropriate: true, topics: ["Photography"] });
+  const outage = await request<{ error: string }>("/research", inputs());
+  expect(outage.data.error).toContain("Wikipedia");
+  expect(run).toHaveBeenCalledTimes(3);
+  expect((await request()).data.lessons).toHaveLength(0);
+});

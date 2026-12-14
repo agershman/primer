@@ -78,7 +78,7 @@ export function Capture({
         setStatus(
           info.kind === "media"
             ? "This is the publisher’s description, not a transcript."
-            : "Review the excerpt before saving.",
+            : "Preview only. Use this passage to prepare a note, or follow the publication if available.",
         );
       else if (!info.feed) setStatus("No readable text was found. Paste a selection or transcript.");
     } catch {
@@ -262,7 +262,10 @@ export function Capture({
               <button
                 type="button"
                 className="under"
-                onClick={() => fill(link.text, { url: link.url, label: link.title })}
+                onClick={() => {
+                  fill(link.text, { url: link.url, label: link.title });
+                  setStatus("Passage selected. Choose Add note below to save it.");
+                }}
               >
                 Use this {link.kind === "media" ? "description" : "passage"}
               </button>

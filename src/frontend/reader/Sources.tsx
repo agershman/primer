@@ -61,7 +61,7 @@ export function Sources({
         </div>
         <Art index={8} />
       </div>
-      <p>Bring something you read, heard or saw. Choose how it shapes your next lesson.</p>
+      <p>Bring something you read, heard or saw. Choose Add note to save a passage. A preview alone won’t save it.</p>
       <div className="source-tabs">
         <button type="button" aria-pressed={tab === "add"} onClick={() => setTab("add")}>
           <Plus />

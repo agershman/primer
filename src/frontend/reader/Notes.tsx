@@ -23,6 +23,7 @@ export function Notes({
   const [purpose, setPurpose] = useState<Note["purpose"]>("context");
   const [days, setDays] = useState("0");
   const [message, setMessage] = useState("");
+  const [addedToToday, setAddedToToday] = useState(false);
   const [visible, setVisible] = useState(5);
   return (
     <div className="notebook">
@@ -50,6 +51,7 @@ export function Notes({
           });
           clear();
           setMessage("Note added.");
+          setAddedToToday(purpose !== "reference" && s.audience !== "young");
           if (teach) navigate("/ask?note=" + id, { replace: !!hash });
           else if (hash || location.search) navigate("/sources", { replace: true });
         }}
@@ -87,6 +89,11 @@ export function Notes({
           </button>
         )}
         <small role="status">{s.notes.length >= 160 ? "Remove a note to add more." : message}</small>
+        {message === "Note added." && addedToToday && !text && (
+          <Link className="under" to="/">
+            See it on Today <ArrowRight />
+          </Link>
+        )}
       </form>
       {s.notes.length > 0 && <h2 id="notebook">Your notebook</h2>}
       {s.notes.slice(0, visible).map((n) => (
