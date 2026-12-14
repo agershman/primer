@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { readBriefingPipeline } from "../helpers/source";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -80,7 +81,7 @@ describe("UserContext loads enabled_source_ids from user_settings", () => {
 
 describe("Briefing pipeline gates on enabled source IDs", () => {
   it("singleton fan-out filters providers against the user's enabled list", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toMatch(/userSettings\?\.enabledSourceIds/);
     // Gate is now delegated to `selectEnabledSingletons`
     // (briefing-generator/shared.ts) so the pure function is
@@ -109,7 +110,7 @@ describe("Briefing pipeline gates on enabled source IDs", () => {
     // "filter every feed out" and stranded the cron path on
     // `no_candidates` whenever it skipped loading
     // `enabled_source_ids`.
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toMatch(/enabledSourceIds:\s*userSettings\?\.enabledSourceIds\s*,/);
     // Pin the negative: the `?? []` fallback must not come back.
     expect(src).not.toMatch(/enabledSourceIds:\s*userSettings\?\.enabledSourceIds\s*\?\?\s*\[\]/);

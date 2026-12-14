@@ -3,6 +3,8 @@ import type { SourceId } from "../shared/sources.js";
 export interface Env {
   DB: D1Database;
   AI: Ai;
+  ENABLE_READER_AI?: string;
+  ASSETS?: Fetcher;
   ANTHROPIC_API_KEY: string;
   LINEAR_API_KEY: string;
   SLACK_TOKEN: string;

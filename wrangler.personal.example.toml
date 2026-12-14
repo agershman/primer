@@ -1,0 +1,36 @@
+name = "primer"
+main = "src/worker/personal.ts"
+compatibility_date = "2026-04-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "primer-db"
+database_id = "<database>"
+migrations_dir = "migrations"
+
+[ai]
+binding = "AI"
+
+[vars]
+ENABLE_READER_AI = "true"
+PRIMER_AUTH_MODE = "cloudflare-access"
+CF_ACCESS_TEAM_DOMAIN = "<team>"
+CF_ACCESS_AUD = "<audience>"
+ALLOWED_EMAILS = "<owner>"
+BUDGET_CAP_MONTHLY = "20"
+RETENTION_DAYS = "365"
+NEAR_MISS_RETENTION_DAYS = "30"
+RELEVANCE_THRESHOLD = "0.4"
+NEAR_MISS_FLOOR = "0.25"
+
+[triggers]
+crons = ["0 5 * * *", "0 3 * * SUN"]

@@ -132,6 +132,7 @@ function QuickPrefs({
   return (
     <div className="relative hidden sm:block">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
         // Drops the previous bordered "M" / "L" letter trigger.
         // The closed-state button is now an icon button that visually
@@ -246,6 +247,7 @@ function UserAvatar({
   const titleSuffix = isAdmin ? " · Admin" : "";
   return (
     <button
+      type="button"
       onClick={onClick}
       // Sized to match the rest of the header icon-button rhythm
       // (32×32) so the cluster reads as one unit. Round + accent
@@ -479,6 +481,7 @@ function DemoModeMenuItem({ onClose }: { onClose: () => void }) {
 }
 
 export function Header() {
+  const { isDemoMode } = useDemoMode();
   const location = useLocation();
   const navigate = useNavigate();
   const { mode, setMode } = useTheme();
@@ -503,7 +506,8 @@ export function Header() {
   }, []);
 
   const isActive = (path: string) => {
-    if (path === "/") return location.pathname === "/" || location.pathname.startsWith("/briefing");
+    if (path === "/")
+      return location.pathname === "/" || location.pathname === "/work" || location.pathname.startsWith("/briefing");
     return location.pathname.startsWith(path);
   };
 
@@ -574,7 +578,7 @@ export function Header() {
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.path}
-              to={item.path}
+              to={item.path === "/" && !isDemoMode ? "/work" : item.path}
               className={`rounded-md px-3 py-1.5 font-ui text-xs font-medium capitalize no-underline transition-colors ${
                 isActive(item.path) ? "bg-surface text-text-primary" : "text-text-dim hover:text-text-primary"
               }`}
@@ -651,6 +655,7 @@ export function Header() {
           )}
 
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className={`md:hidden ${HEADER_ICON_BUTTON_CLASSES}`}
             aria-label="Toggle menu"
@@ -671,7 +676,7 @@ export function Header() {
           {[...NAV_ITEMS, { path: "/bookmarks", label: "Bookmarks" }].map((item) => (
             <Link
               key={item.path}
-              to={item.path}
+              to={item.path === "/" && !isDemoMode ? "/work" : item.path}
               onClick={() => setMobileMenuOpen(false)}
               className={`block rounded-md px-3 py-2.5 font-ui text-sm no-underline transition-colors ${
                 isActive(item.path)

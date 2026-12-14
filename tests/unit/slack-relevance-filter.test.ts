@@ -263,34 +263,37 @@ describe("filterSlackByRelevance — non-Slack items pass through untouched", ()
 
 describe("Briefing-generator pipeline integration", () => {
   it("imports filterSlackByRelevance and runs it as the slack_filter step", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
-    expect(src).toContain('from "./slack-relevance-filter.js"');
+    const src = await read("src/worker/services/briefing-generator/work-context.ts");
+    expect(src).toContain('from "../slack-relevance-filter.js"');
     expect(src).toContain("filterSlackByRelevance");
     expect(src).toContain('"slack_filter"');
     // The step runs before concept extraction so the filtered list is
     // the one fed into `extractConcepts`.
-    const filterIdx = src.indexOf("filterSlackByRelevance");
-    const extractIdx = src.indexOf("extractConcepts(db, userId, llm, workContext");
+    const entry = await read("src/worker/services/briefing-generator.ts");
+    const extract = await read("src/worker/services/briefing-generator/extract.ts");
+    expect(extract).toContain("extractConcepts(db, userId, llm, workContext");
+    const filterIdx = entry.indexOf("await fetchWorkContext(");
+    const extractIdx = entry.indexOf("await extractFromContext(");
     expect(filterIdx).toBeGreaterThan(0);
     expect(extractIdx).toBeGreaterThan(0);
     expect(filterIdx).toBeLessThan(extractIdx);
   });
 
   it("passes the user's About / Focus / filterPrompt / relevanceThreshold into the filter", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/work-context.ts");
     expect(src).toMatch(/aboutStatement,\s*\n\s*focusStatement,\s*\n\s*filterPrompt:\s*userSettings\?.filterPrompt/);
     expect(src).toMatch(/threshold:\s*userSettings\?\.relevanceThreshold/);
   });
 
   it("records a slack_filter timing row with totalSlackCount + droppedCount metadata", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/work-context.ts");
     expect(src).toMatch(/stepKey:\s*"slack_filter"/);
     expect(src).toContain("totalSlackCount: filterResult.totalSlackCount");
     expect(src).toContain("keptSlackCount: filterResult.keptSlackCount");
   });
 
   it("rebinds workContext (let, not const) so the filtered list flows downstream", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/work-context.ts");
     expect(src).toContain("let workContext: WorkContextItem[] = [];");
     expect(src).toMatch(/workContext\s*=\s*filterResult\.kept/);
   });

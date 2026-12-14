@@ -93,6 +93,7 @@ export function HelpArticlePage() {
     <div className="animate-fade-in">
       {/* Mobile sidebar toggle */}
       <button
+        type="button"
         onClick={() => setDrawerOpen(true)}
         className="lg:hidden mb-4 flex items-center gap-1.5 rounded-md border border-border-subtle px-3 py-1.5 font-ui text-xs text-text-secondary hover:bg-surface-hover transition-colors"
       >
@@ -110,6 +111,7 @@ export function HelpArticlePage() {
             <div className="flex items-center justify-between mb-4">
               <span className="font-ui text-xs font-semibold text-text-primary">Help Articles</span>
               <button
+                type="button"
                 onClick={() => setDrawerOpen(false)}
                 className="rounded-md p-1 hover:bg-surface-hover transition-colors"
                 aria-label="Close sidebar"
@@ -150,6 +152,7 @@ export function HelpArticlePage() {
         <article className="min-w-0 flex-1">
           <div className="mb-1">
             <button
+              type="button"
               onClick={() => navigate("/help")}
               className="font-ui text-[10px] text-text-faint hover:text-text-dim uppercase tracking-wider transition-colors"
             >

@@ -1,0 +1,116 @@
+import { Hono } from "hono";
+import { stream } from "hono/streaming";
+import { collection } from "../../shared/collection.js";
+import { exploreInput, type Lesson, updateShelf } from "../../shared/reading-schemas.js";
+import { parseBody } from "../../shared/schemas.js";
+import { createNotification, transitionNotification } from "../db/notifications-queries.js";
+import { isBudgetExceeded } from "../db/queries.js";
+import { readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
+import { ReaderError, researchLesson, researchReady } from "../services/reading.js";
+import { generateTtsResponse, resolveTtsModel } from "../services/tts.js";
+import type { Env, UserContext } from "../types.js";
+import { userToday } from "../util/time.js";
+
+type AppEnv = { Bindings: Env; Variables: { user: UserContext } };
+export const readingRoutes = new Hono<AppEnv>();
+readingRoutes.get("/reader", async (c) => {
+  const user = c.get("user");
+  const [shelf, lessons] = await Promise.all([readShelf(c.env.DB, user.userId), readLessons(c.env.DB, user.userId)]);
+  return c.json({
+    ...shelf,
+    lessons,
+    canResearch: researchReady(c.env),
+  });
+});
+readingRoutes.post("/reader/state", async (c) => {
+  const req = await parseBody(c.req.raw, updateShelf);
+  if (!req.ok) return c.json(req.error, 400);
+  const user = c.get("user");
+  const { revision, state } = req.data;
+  const json = JSON.stringify(state);
+  if (new TextEncoder().encode(json).length > 800000)
+    return c.json({ error: "Shelf is full. Remove old notes first." }, 413);
+  const db = c.env.DB;
+  const saved = await saveShelf(db, user.userId, revision, json);
+  if (!saved) return c.json({ error: "Newer changes exist. Reload to see them." }, 409);
+  return c.json({ revision: revision + 1 });
+});
+readingRoutes.post("/reader/research", async (c) => {
+  const req = await parseBody(c.req.raw, exploreInput);
+  if (!req.ok) return c.json(req.error, 400);
+  const { DB: db } = c.env;
+  const user = c.get("user");
+  const { id, question, audience, noteId } = req.data;
+  const stored = await readShelf(db, user.userId);
+  if (stored.state.audience === "young" || audience === "young")
+    return c.json({ error: "This profile uses the edited collection." }, 403);
+  const passage = noteId ? stored.state.notes.find((n) => n.id === noteId)?.text : undefined;
+  if (noteId && (!passage || passage.length < 80))
+    return c.json({ error: "A saved passage of at least 80 characters is required." }, 400);
+  const notice = await createNotification(db, user.userId, {
+    kind: "reading_research",
+    title: "Looking for sources",
+    status: "in_progress",
+    actionUrl: "/trails",
+  });
+  const work = (async () => {
+    let lesson: Lesson | undefined;
+    let error: string | undefined;
+    try {
+      lesson = await researchLesson(c.env, {
+        userId: user.userId,
+        id,
+        question,
+        audience,
+        day: userToday(user.timezone),
+        cap: user.settings.budgetCapMonthly ?? 20,
+        passage,
+      });
+    } catch (e) {
+      error = e instanceof ReaderError ? e.message : "Research is unavailable right now.";
+    }
+    await transitionNotification(db, user.userId, notice.id, {
+      status: lesson ? "ready" : "failed",
+      title: lesson?.title ?? "No new lesson",
+      body: error ?? "Your lesson is in Trails.",
+      actionUrl: lesson ? "/read/" + lesson.id : "/trails",
+    }).catch(() => {});
+    return { lesson, error };
+  })();
+  c.executionCtx.waitUntil(work);
+  c.header("Content-Type", "application/json");
+  return stream(c, async (out) => {
+    await out.write(" ");
+    const timer = setInterval(() => void out.write(" "), 18000);
+    try {
+      await out.write(JSON.stringify(await work));
+    } finally {
+      clearInterval(timer);
+    }
+  });
+});
+readingRoutes.get("/reader/audio/:id", async (c) => {
+  const user = c.get("user");
+  const db = c.env.DB;
+  const id = c.req.param("id");
+  const lesson = collection.find((l) => l.id === id) ?? (await readLesson(db, user.userId, id));
+  if (!lesson) return c.json({ error: "Lesson unavailable" }, 404);
+  if (!c.env.AI || (await isBudgetExceeded(db, user.userId, user.settings.budgetCapMonthly ?? 20)))
+    return c.json({ error: "Narration paused" }, 429);
+  const mode = c.req.query("level");
+  const text = [
+    lesson.title,
+    lesson.intro,
+    mode === "simple" ? lesson.simple : lesson.body,
+    mode === "deep" ? lesson.deep : "",
+    lesson.tryIt,
+  ]
+    .filter(Boolean)
+    .join(". ");
+  return generateTtsResponse(c.env, text, resolveTtsModel(user, "aura-asteria"), {
+    db,
+    userId: user.userId,
+    operation: "reader_audio",
+    ctx: c.executionCtx,
+  });
+});

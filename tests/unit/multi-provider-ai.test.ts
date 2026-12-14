@@ -29,6 +29,7 @@
  * between layers.
  */
 
+import { readBriefingPipeline } from "../helpers/source";
 import { describe, it, expect } from "vitest";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -411,7 +412,7 @@ describe("per-source relevance filter overrides", () => {
   });
 
   it("briefing-generator passes sourceFilterOverrides through to extractors and scanners", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     // Both pipeline stages receive the user-configured overrides
     const occurrences = src.match(/sourceFilterOverrides:\s*userSettings\?\.sourceFilterOverrides/g);
     expect(occurrences?.length ?? 0).toBeGreaterThanOrEqual(2);

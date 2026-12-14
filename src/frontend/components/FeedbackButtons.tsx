@@ -8,6 +8,7 @@ export function FeedbackButtons({ pieceId, feedback, onFeedback }: FeedbackButto
   return (
     <div className="flex items-center gap-2">
       <button
+        type="button"
         onClick={() => onFeedback(pieceId, "positive")}
         className={`min-h-[44px] min-w-[44px] inline-flex items-center gap-1.5 rounded-md border px-3 py-2 font-ui text-xs font-medium transition-colors ${
           feedback === "positive"
@@ -19,6 +20,7 @@ export function FeedbackButtons({ pieceId, feedback, onFeedback }: FeedbackButto
         <span>Useful</span>
       </button>
       <button
+        type="button"
         onClick={() => onFeedback(pieceId, "negative")}
         className={`min-h-[44px] min-w-[44px] inline-flex items-center gap-1.5 rounded-md border px-3 py-2 font-ui text-xs font-medium transition-colors ${
           feedback === "negative"

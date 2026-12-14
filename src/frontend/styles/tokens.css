@@ -3,9 +3,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Playfair Display", Georgia, serif;
-  --font-body: "IBM Plex Sans", "Helvetica Neue", -apple-system, sans-serif;
-  --font-ui: "IBM Plex Sans", "Helvetica Neue", -apple-system, sans-serif;
+  --font-display: "Playfair Display Variable", Georgia, serif;
+  --font-body: "IBM Plex Sans Variable", "Helvetica Neue", -apple-system, sans-serif;
+  --font-ui: "IBM Plex Sans Variable", "Helvetica Neue", -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", "JetBrains Mono", monospace;
 
   --color-bg: var(--primer-bg);

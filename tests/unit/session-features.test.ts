@@ -3,6 +3,7 @@
  * dictation, font size, archive dedup, baseline quiz UX,
  * and learning trails load-all.
  */
+import { readBriefingPipeline } from "../helpers/source";
 import { describe, it, expect } from "vitest";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -853,7 +854,7 @@ describe("AI-generated briefing greeting (removed)", () => {
   // the schema for legacy rows; new briefings persist them as NULL.
 
   it("briefing-generator no longer makes a greeting LLM call", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     // The old generator had a `safeStep("greeting", ...)` block that
     // called `llm.generateJson<{ greeting, workSummary }>`. Both
     // should be gone — including the prompt phrasing, the
@@ -866,7 +867,7 @@ describe("AI-generated briefing greeting (removed)", () => {
   });
 
   it("briefing-generator persists greeting=NULL, work_context_summary=NULL on new briefings", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toMatch(
       /UPDATE briefings SET status = \?, greeting = NULL, work_context_summary = NULL/,
     );
@@ -985,7 +986,7 @@ describe("bookmarks", () => {
     // WorkContextItem carries dueAt + dueReason; briefing generator
     // populates them from Linear sources and propagates to
     // SourceDescriptor on each teaching target.
-    const gen = await read("src/worker/services/briefing-generator.ts");
+    const gen = await readBriefingPipeline();
     expect(gen).toMatch(/dueAt\?:\s*string \| null/);
     expect(gen).toMatch(/dueReason\?:\s*string \| null/);
     // Linear → end-of-day-UTC normalization now lives in the Linear source provider.
@@ -995,7 +996,7 @@ describe("bookmarks", () => {
   });
 
   it("teaching-piece insert derives due_at = min(source dueAt) and due_reason from that source", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     // The insert iterates target.sourceContext, picks the soonest
     // dueAt (so the most-urgent deadline is what the user sees), and
     // copies *that* source's reason — not the first source's, not a
@@ -2005,9 +2006,12 @@ describe("Biome linting setup", () => {
 
   it("package.json has lint and format scripts", async () => {
     const pkg = JSON.parse(await read("package.json"));
-    expect(pkg.scripts.lint).toContain("biome");
+    expect(pkg.scripts.lint).toContain("scripts/check-lint.mjs");
+    const guard = await read("scripts/check-lint.mjs");
+    expect(guard).toContain('spawnSync("biome", ["check", "src"');
+    expect(guard).toContain("lint-baseline.json");
     expect(pkg.scripts.format).toContain("biome");
-    expect(pkg.scripts.check).toContain("biome");
+    expect(pkg.scripts.check).toContain("bun run lint");
   });
 });
 
@@ -2206,12 +2210,12 @@ describe("FK constraint fix on briefing delete", () => {
 
 describe("pipeline parallelization", () => {
   it("source providers fetch in parallel via registry", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toMatch(/Promise\.all\(\s*\n?\s*singletonProviders\.map/);
   });
 
   it("teaching pieces generate in batches of 2", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toContain("ti += 2");
     expect(src).toContain("Promise.all(");
     expect(src).toContain("batch.map");
@@ -2497,7 +2501,7 @@ describe("server-canonical timezone handling", () => {
   });
 
   it("briefing-generator stamps briefing_date with userToday(timezone), not UTC", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toContain("userToday(timezone)");
     // The generator no longer constructs UTC date strings for the row.
     // (Comments may mention them as anti-patterns; check non-comment lines.)

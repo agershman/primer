@@ -97,7 +97,7 @@ describe("Briefing-pipeline gate — selectEnabledSingletons", () => {
     const { readFile } = await import("node:fs/promises");
     const { resolve } = await import("node:path");
     const REPO_ROOT = resolve(__dirname, "..", "..");
-    const src = await readFile(resolve(REPO_ROOT, "src/worker/services/briefing-generator.ts"), "utf-8");
+    const src = await readFile(resolve(REPO_ROOT, "src/worker/services/briefing-generator/work-context.ts"), "utf-8");
     // Accept either inline form or intermediate-local form (the
     // pipeline-trace work introduced `allSingletons` so disabled
     // providers can be surfaced in the trace panel without calling

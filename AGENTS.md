@@ -1,14 +1,25 @@
-# AGENTS.md
+# Working on Primer
 
-This file is auto-loaded by AI coding assistants (Cursor, Claude Code, aider, OpenAI Codex, …) when they open the Primer repository. The goal: any agent — and any new human contributor reading this file directly — should land on the right pattern, the right skill, and the right architectural decision document the FIRST time they touch the codebase, without having to discover them by accident.
+Start with [the architecture map](dev-docs/architecture.md) and run the smallest relevant test before editing. The repository supports an illustrated reader and an optional work briefing. They share authentication, D1, audio and the usage ledger. Their source material stays separate.
 
-If you are an agent: read the **Steering map** below before doing the user's task. The skills and ADRs it references contain the patterns + conventions that turn a "this works" change into a "this matches the rest of the codebase" change.
+## Find the owner of a change
 
-If you are a human contributor: same advice. The skills are not just for AI — they're agent-friendly task playbooks that work as written for humans too.
+| Change | Start here | Verify with |
+| --- | --- | --- |
+| Add a published lesson | `src/shared/collection.ts`, stable ID, artwork index, reliable sources, three depths and a recall answer | `tests/unit/reading.test.ts` |
+| Change review dates or recommendations | Pure functions in `src/shared/reading.ts` | Calendar, skipped, expired and reference-only cases |
+| Reader UI | `src/frontend/reader/`. Keep the shell thin. Use `useShelf` for queued writes | `tests/e2e/reader.spec.ts` on narrow and wide viewports |
+| Reader API | `routes/reading.ts` for HTTP, `services/reading.ts` for inference, `db/reading.ts` for scoped SQL, `integrations/wikipedia.ts` for public evidence | `tests/integration/reader.test.ts` |
+| Work briefing | `src/worker/services/briefing-generator.ts` controls order and final state. Edit the stage in its sibling directory | `tests/integration/briefing-roundtrip.test.ts` and stage-specific contracts |
+| Deploy or change identity | `src/worker/personal.ts` and [private Worker](dev-docs/personal.md), or [separate Pages and API](dev-docs/deploying.md) | Auth tests, signed-out asset check, intended account and hostname |
 
-## What Primer is (one paragraph)
+## Before finishing
 
-Primer is a personalized AI briefing platform built on Cloudflare Workers + Pages. It pulls signals from work surfaces (Linear, Slack, GitHub, incident.io, RSS feeds), extracts concepts, scans adjacent sources, and uses LLMs to generate per-day teaching pieces tailored to the user's About / Focus statement. There's a calibration quiz that tracks per-concept depth over time, a chat interface backed by the same context, and a unified cost ledger across LLM and TTS modalities.
+- Run `bun run verify` from the root. Run `bun run test:e2e` for a UI or route change. The browser tests stub the API. Use `bun run db:reader` and `bun run dev:reader` to exercise real local D1.
+- Keep private passages out of public searches. Never widen the Access policy to test a release. Keep deployment IDs, identity values, tokens, personal notes and provider responses out of commits and logs.
+- Bind the authenticated user in every private query. Preserve revision checks and idempotency across retries. Create additive numbered migrations. Update the schema, runtime tests, examples and documentation together.
+- Use behavior tests for state transitions and failure cases. Keep existing source contracts for wiring. Point each contract to the responsible module and use `readSplitSource` in `tests/helpers/source.ts` when a contract spans several stages.
+- Fix any new diagnostic instead of increasing `scripts/lint-baseline.json`. Lower the relevant entry when removing an old warning. No deployment runs automatically.
 
 ## Steering map — read these BEFORE starting
 
@@ -79,9 +90,3 @@ These are not stylistic preferences — they are contract-level rules with CI ch
 1. **Search the existing pattern first.** Most "how do I do X" questions in this codebase have an answer that already exists somewhere. Pattern-match against the closest neighbour before improvising.
 2. **If you have to improvise, document why.** A 3-line comment explaining the trade-off saves the next reader an hour.
 3. **If you're proposing to undo a pattern documented in an ADR, surface the ADR.** Don't silently undo it.
-
-## Mode-of-operation suggestions
-
-- For **multi-step tasks** (3+ distinct steps), use the `TodoWrite` tool to make the plan visible.
-- For **broad codebase exploration**, prefer `SemanticSearch` over `Grep` for "how does X work" questions; use `Grep` for known-symbol lookups.
-- For **destructive operations** (deleting branches, force-pushing, dropping D1 tables), confirm explicitly with the user. The danger-zone styling on the Reset Concepts button is the visual analogue — your behaviour should match.

@@ -220,7 +220,7 @@ describe("groupAndFilterSlackMessages — rootBookmarked detection", () => {
   });
 
   it("briefing-generator's P1 bookmark tier injects an [EMPHASIS] block into sourceDescription", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/select-targets.ts");
     // The bookmark tier builds an emphasized block when the work item
     // carries bookmarkedExcerpts, and passes it as the writer's
     // sourceDescription so the teaching piece anchors on the
@@ -321,12 +321,12 @@ describe("concept-extractor surfaces bookmarks to the LLM", () => {
 
 describe("briefing-generator's P1 bookmark tier", () => {
   it("filters workContext for bookmarked items as a dedicated candidate tier", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/select-targets.ts");
     expect(src).toMatch(/workContext\.filter\(\(i\)\s*=>\s*i\.bookmarked\)/);
   });
 
   it("assigns priority 1 to bookmark-tier candidates (above current-work P2)", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/select-targets.ts");
     // The bookmark tier appears textually before the P2 active-work
     // loop so the candidate ordering is unambiguous.
     const bookmarkIdx = src.indexOf("workContext.filter((i) => i.bookmarked)");
@@ -339,12 +339,12 @@ describe("briefing-generator's P1 bookmark tier", () => {
   });
 
   it("excludes concepts already claimed by the bookmark tier from the P2 current-work tier", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/select-targets.ts");
     expect(src).toMatch(/bookmarkConceptIds\.has\(c\.id\)/);
   });
 
   it("bookmark candidates have sourceType current-work so they satisfy the min-current-work invariant", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/select-targets.ts");
     // The bookmark block lives between the "P1 (bookmark)" marker and
     // the next "P2" / "active work" block. Anchor the search there.
     const startMarker = "P1 (bookmark)";
@@ -369,7 +369,7 @@ describe("briefing-generator's P1 bookmark tier", () => {
     // `depth_score < 3` predicate. Strip comments first so the
     // descriptive prose (which references the bypassed filters) can't
     // produce false positives.
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/select-targets.ts");
     const startIdx = src.indexOf("P1 (bookmark)");
     const endIdx = src.indexOf("Low-depth concepts from active work");
     const blockWithComments = src.slice(startIdx, endIdx);

@@ -10,3 +10,6 @@ wrangler.api.toml
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
+
+# Deployment-specific identity and D1 binding
+wrangler.personal.toml

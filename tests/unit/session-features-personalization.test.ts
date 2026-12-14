@@ -12,6 +12,7 @@
  * @see ./session-features.test.ts — remaining session-feature tests
  */
 
+import { readBriefingPipeline } from "../helpers/source";
 import { describe, it, expect } from "vitest";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -173,7 +174,7 @@ describe("concept extraction overhaul — focus statement, suppression, prompt",
   });
 
   it("briefing-generator resolves user focus and stamps briefing + concepts with focus_version_id", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toContain("u.current_focus_version_id");
     expect(src).toContain("LEFT JOIN focus_statement_versions");
     expect(src).toContain("focus_version_id");
@@ -528,7 +529,7 @@ describe("About wired into all user-facing AI surfaces", () => {
   // respective service tests.
 
   it("briefing-generator resolves both focus + about and threads them into all callsites", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toContain("u.current_about_version_id");
     expect(src).toContain("LEFT JOIN about_statement_versions");
     expect(src).toContain("aboutStatement,");
@@ -584,7 +585,7 @@ describe("About wired into all user-facing AI surfaces", () => {
   });
 
   it("briefing-generator integrates the focus scorer into teaching-target ranking", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toContain("scoreCandidatesAgainstFocus");
     expect(src).toContain("focusScoringSpec");
     // The new sort uses focus relevance as a secondary key after

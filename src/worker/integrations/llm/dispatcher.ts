@@ -40,6 +40,7 @@ import type {
   ProviderId,
   StreamEvent,
 } from "./types.js";
+import { WorkersAdapter } from "./workers-adapter.js";
 
 /**
  * Per-provider registration. Adding a provider is one entry here plus
@@ -67,7 +68,12 @@ const LLM_ADAPTERS: readonly LLMAdapterRegistration[] = [
     // after `isConfigured` returns true.
     build: (env) => new OpenAIAdapter(env.OPENAI_API_KEY ?? ""),
   },
-  // Future: google, workers-ai, openrouter — drop in one entry per
+  {
+    provider: "workers-ai",
+    isConfigured: (env) => !!env.AI && env.ENABLE_READER_AI === "true",
+    build: (env) => new WorkersAdapter(env.AI),
+  },
+  // Future: google, openrouter — drop in one entry per
   // adapter and the rest of the system (catalog gating, /api/models
   // filtering, settings picker) picks it up automatically.
 ];

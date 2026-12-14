@@ -108,6 +108,14 @@ export function App() {
                 }
               />
               <Route
+                path="/work"
+                element={
+                  <ErrorBoundary name="BriefingPage">
+                    <BriefingPage />
+                  </ErrorBoundary>
+                }
+              />
+              <Route
                 path="/briefing/:date"
                 element={
                   <ErrorBoundary name="BriefingPage">

@@ -83,6 +83,7 @@ export function AnalyticsPage() {
             const active = days === opt.value;
             return (
               <button
+                type="button"
                 key={opt.value}
                 onClick={() => setDays(opt.value)}
                 className={`px-3 py-1 font-mono text-xs transition-colors ${

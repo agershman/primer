@@ -60,6 +60,7 @@ export interface ModelEntry {
  * Catalog of available models. Order matters in the Settings panel
  * dropdown — fastest first, then balanced, then quality.
  */
+export const READER_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const AVAILABLE_MODELS: readonly ModelEntry[] = [
   {
     id: "claude-haiku-4-5-20251001",
@@ -179,6 +180,19 @@ export const AVAILABLE_MODELS: readonly ModelEntry[] = [
     supportsJsonMode: true,
     contextWindow: 400_000,
   },
+  {
+    id: READER_MODEL,
+    provider: "workers-ai",
+    providerModel: READER_MODEL,
+    label: "Llama 3.3 70B · Cloudflare",
+    tier: "balanced",
+    description: "Runs on your Cloudflare account. No hosted search.",
+    reasoning: "none",
+    supportsTools: false,
+    supportsJsonMode: false,
+    contextWindow: 24000,
+    pricing: { inputPer1M: 0.293, outputPer1M: 2.253 },
+  },
 ] as const;
 
 export type ModelId = (typeof AVAILABLE_MODELS)[number]["id"];
@@ -216,7 +230,7 @@ export const DEFAULT_MODELS: Record<ModelOperation, ModelId> = {
 // New installations with just an OpenAI key must never silently select
 // Claude. An explicit provider choice stays explicit, even if its key
 // is later removed. Never fail over private source material on error.
-type ModelKeys = Partial<Pick<Env, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY">>;
+type ModelKeys = Partial<Pick<Env, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "ENABLE_READER_AI" | "AI">>;
 const OPENAI_DEFAULTS: Record<ModelOperation, ModelId> = {
   conceptExtraction: "gpt-5-nano",
   adjacentScoring: "gpt-5-nano",
@@ -230,6 +244,11 @@ const OPENAI_DEFAULTS: Record<ModelOperation, ModelId> = {
 };
 
 export function defaultsFor(env?: ModelKeys) {
+  if (env?.ENABLE_READER_AI === "true" && env.AI && !env.ANTHROPIC_API_KEY && !env.OPENAI_API_KEY)
+    return Object.fromEntries(Object.keys(DEFAULT_MODELS).map((k) => [k, READER_MODEL])) as Record<
+      ModelOperation,
+      ModelId
+    >;
   return env?.OPENAI_API_KEY && !env.ANTHROPIC_API_KEY ? OPENAI_DEFAULTS : DEFAULT_MODELS;
 }
 

@@ -1,0 +1,174 @@
+{
+  "src/frontend/components/AudioPlayer.tsx": {
+    "lint/a11y/noNoninteractiveTabindex": 1,
+    "lint/a11y/useSemanticElements": 1,
+    "lint/correctness/useExhaustiveDependencies": 3
+  },
+  "src/frontend/components/BaselineQuiz.tsx": {
+    "lint/correctness/useExhaustiveDependencies": 1,
+    "lint/style/noNonNullAssertion": 1
+  },
+  "src/frontend/components/BootstrapAdminWelcome.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1,
+    "lint/a11y/useKeyWithClickEvents": 1
+  },
+  "src/frontend/components/BriefingWaterfall.tsx": {
+    "lint/a11y/noStaticElementInteractions": 3
+  },
+  "src/frontend/components/ChatPanel.tsx": {
+    "lint/correctness/useExhaustiveDependencies": 2,
+    "lint/suspicious/noImplicitAnyLet": 1
+  },
+  "src/frontend/components/CommandPalette.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1,
+    "lint/a11y/useKeyWithClickEvents": 2,
+    "lint/correctness/useExhaustiveDependencies": 2
+  },
+  "src/frontend/components/ConfirmDialog.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1,
+    "lint/a11y/useKeyWithClickEvents": 2
+  },
+  "src/frontend/components/FirstRunSetup.tsx": {
+    "lint/a11y/noAutofocus": 2
+  },
+  "src/frontend/components/FocusEditor.tsx": {
+    "lint/a11y/noAutofocus": 1,
+    "lint/a11y/noStaticElementInteractions": 2,
+    "lint/a11y/useKeyWithClickEvents": 2
+  },
+  "src/frontend/components/Header.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1,
+    "lint/a11y/useKeyWithClickEvents": 1,
+    "lint/correctness/useExhaustiveDependencies": 1,
+    "suppressions/unused": 1
+  },
+  "src/frontend/components/RefineDialog.tsx": {
+    "lint/a11y/noAutofocus": 1,
+    "lint/a11y/noLabelWithoutControl": 1,
+    "lint/a11y/noStaticElementInteractions": 2,
+    "lint/a11y/useKeyWithClickEvents": 2,
+    "lint/correctness/useExhaustiveDependencies": 1
+  },
+  "src/frontend/components/RichText.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1,
+    "lint/a11y/useKeyWithClickEvents": 2
+  },
+  "src/frontend/components/ScrollTimeline.tsx": {
+    "lint/correctness/noUnusedVariables": 1
+  },
+  "src/frontend/components/ShortcutsDialog.tsx": {
+    "lint/a11y/noStaticElementInteractions": 2,
+    "lint/a11y/useKeyWithClickEvents": 2
+  },
+  "src/frontend/components/StartCalibrationButton.tsx": {
+    "lint/correctness/useExhaustiveDependencies": 1,
+    "suppressions/unused": 1
+  },
+  "src/frontend/components/TeachingPiece.tsx": {
+    "lint/a11y/useAriaPropsSupportedByRole": 1
+  },
+  "src/frontend/components/Tooltip.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1
+  },
+  "src/frontend/components/TrailHeader.tsx": {
+    "lint/a11y/noStaticElementInteractions": 3,
+    "lint/a11y/useKeyWithClickEvents": 1
+  },
+  "src/frontend/components/VoiceSwitcher.tsx": {
+    "lint/a11y/noAutofocus": 1
+  },
+  "src/frontend/components/WeekNavigator.tsx": {
+    "lint/correctness/noUnusedVariables": 1
+  },
+  "src/frontend/components/settings/SettingsModal.tsx": {
+    "lint/a11y/noStaticElementInteractions": 4,
+    "lint/a11y/useKeyWithClickEvents": 4,
+    "lint/correctness/useExhaustiveDependencies": 5,
+    "lint/style/noNonNullAssertion": 1
+  },
+  "src/frontend/components/settings/modals/ResetConceptsConfirm.tsx": {
+    "lint/a11y/noStaticElementInteractions": 2,
+    "lint/a11y/useKeyWithClickEvents": 2
+  },
+  "src/frontend/components/settings/modals/StatementHistoryModal.tsx": {
+    "lint/a11y/noStaticElementInteractions": 2,
+    "lint/a11y/useKeyWithClickEvents": 2,
+    "lint/correctness/useExhaustiveDependencies": 2
+  },
+  "src/frontend/components/settings/panels/FilterPanel.tsx": {
+    "lint/a11y/noLabelWithoutControl": 2
+  },
+  "src/frontend/components/settings/panels/LinearPanel.tsx": {
+    "lint/correctness/noUnusedImports": 1
+  },
+  "src/frontend/components/settings/panels/StatementPanel.tsx": {
+    "lint/correctness/useExhaustiveDependencies": 1
+  },
+  "src/frontend/components/settings/panels/UsersPanel.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1,
+    "lint/a11y/useKeyWithClickEvents": 2,
+    "lint/correctness/useExhaustiveDependencies": 1
+  },
+  "src/frontend/demo/index.ts": {
+    "lint/style/noNonNullAssertion": 2
+  },
+  "src/frontend/hooks/useBookmarks.ts": {
+    "lint/correctness/noUnusedImports": 1
+  },
+  "src/frontend/hooks/useChat.ts": {
+    "lint/style/noNonNullAssertion": 3
+  },
+  "src/frontend/hooks/useConcepts.ts": {
+    "lint/correctness/useExhaustiveDependencies": 4
+  },
+  "src/frontend/hooks/useCurrentUser.tsx": {
+    "lint/correctness/useExhaustiveDependencies": 1
+  },
+  "src/frontend/pages/BriefingPage.tsx": {
+    "lint/correctness/useExhaustiveDependencies": 1
+  },
+  "src/frontend/pages/ConceptsPage.tsx": {
+    "lint/correctness/useExhaustiveDependencies": 1,
+    "lint/style/noNonNullAssertion": 1
+  },
+  "src/frontend/pages/HelpArticlePage.tsx": {
+    "lint/a11y/noStaticElementInteractions": 1,
+    "lint/a11y/useKeyWithClickEvents": 1
+  },
+  "src/frontend/public/sw.js": {
+    "lint/correctness/noUnusedFunctionParameters": 2
+  },
+  "src/worker/integrations/feeds.ts": {
+    "lint/suspicious/noImplicitAnyLet": 1
+  },
+  "src/worker/routes/chat.ts": {
+    "lint/style/noNonNullAssertion": 15
+  },
+  "src/worker/routes/pieces/audio.ts": {
+    "lint/complexity/useOptionalChain": 1
+  },
+  "src/worker/routes/users.ts": {
+    "lint/style/noNonNullAssertion": 6
+  },
+  "src/worker/services/chat-responder.ts": {
+    "lint/complexity/useOptionalChain": 1
+  },
+  "src/worker/services/slack-analyzer.ts": {
+    "lint/correctness/noUnusedVariables": 1
+  },
+  "src/worker/sources/arxiv.ts": {
+    "lint/correctness/noUnusedImports": 1
+  },
+  "src/worker/sources/github.ts": {
+    "lint/style/noNonNullAssertion": 1
+  },
+  "src/worker/sources/hn.ts": {
+    "lint/correctness/noUnusedImports": 1
+  },
+  "src/worker/sources/rss.ts": {
+    "lint/correctness/noUnusedImports": 1
+  },
+  "src/worker/sources/slack.ts": {
+    "lint/style/noNonNullAssertion": 3
+  }
+}

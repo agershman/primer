@@ -1,6 +1,50 @@
 # Primer architecture
 
-This is the 30-second tour of how Primer is wired together. New contributors and AI agents should be able to read this and have a plausible model of the system before opening any code.
+The browser chooses the reader or Work in `src/frontend/main.tsx`. Work and its heavier dependencies load on demand. Demo mode stays on the Work fixture path. Both real surfaces use the same Hono API and per-request identity.
+
+## Private reader
+
+`src/worker/personal.ts` handles a single Access-protected hostname. Assets pass through signed identity checks. API requests delegate to `src/worker/index.ts` and its user middleware. Writes require same-origin requests. Incoming shares become editable drafts. See the [private deployment runbook](personal.md).
+
+| Layer | Owns | Avoid |
+| --- | --- | --- |
+| `shared/reading-schemas.ts` | Zod input boundaries and types for the shelf, requests and generated prose | Provider-specific response formats |
+| `shared/reading.ts` and `shared/collection.ts` | Calendar arithmetic, ranking, review intervals and published material | React, database or HTTP dependencies |
+| `frontend/reader/` | Views and `useShelf`. A single write queue carries D1 revisions across clicks | Direct network access in components |
+| `worker/routes/reading.ts` | Authentication context, body parsing, response codes, notifications and long response lifetime | Model prompts or SQL |
+| `worker/services/reading.ts` | Budget, daily claim, evidence selection, writing and review | Any public lookup of private notes |
+| `worker/integrations/` | Fixed-host public reference lookup and provider adapters | Model-supplied URLs |
+| `worker/db/reading.ts` | Per-user D1 reads, guarded writes and atomic lesson publication | Choosing content or presentation |
+
+### What happens when someone asks a question
+
+1. The browser searches the available lessons. Choosing one consumes no AI quota.
+2. For a new lesson the reader explicitly chooses public research or a saved passage. The API validates the audience and reads a selected note only for its owner. A missing note stops the request.
+3. The service reserves a request ID for the user and local day before inference. Public requests use topic titles to retrieve reference text. Passage requests skip public lookup entirely.
+4. The writer returns structured text. A separate verification call checks support, relevance and suitability. Invalid output or an unknown source index ends the attempt without publishing. Both calls use the same model, which can repeat an error.
+5. D1 writes the lesson and ready state together. The response streams whitespace until the final JSON. The notification records the outcome if the browser disconnects. Reopen Trails to see saved results.
+
+### Persistence and failure cases
+
+The `reading_shelves` row stores preferences, notes, saved IDs and recall history. Revision zero permits only an insert. Later writes compare the stored revision. A 409 stops queued writes and leaves the stale view visible so the reader can copy unsaved edits. The shelf has an 800,000-byte limit. `reading_lessons` stores independent generated records and `reading_requests` prevents repeat spending. A timed-out background run may consume an attempt. Work deletions and learning history are separate.
+
+The local edition is selected when Today opens. An unreviewed, relevant lesson wins if available. The reader can skip or manually select a different piece. A return after 21 days tries an unfinished lesson from the last reviewed trail. Reviews start tomorrow for missed answers or in three days for a recalled answer and extend to 60 days.
+
+## Work briefing stages
+
+`src/worker/services/briefing-generator.ts` claims the daily row, resolves the user and models, detects additive refreshes and commits final status. Keep its public function signature stable. Modules under `services/briefing-generator/` each receive a typed `RunContext` and explicit inputs.
+
+| Module | Responsibility |
+| --- | --- |
+| `work-context.ts` | Enabled sources, context provenance and Slack filtering |
+| `extract.ts` | Concept extraction, batching and progress |
+| `scan.ts` | Adjacent feed scoring and outcomes |
+| `select-targets.ts` | Bookmarks, focus ranking, deduplication and selection limits |
+| `write-pieces.ts` | Bounded parallel generation, continuation checks and per-piece writes |
+| `quiz-and-finish.ts` | Calibration question, near misses and final timing |
+| `shared.ts` | Cancellation, retry, progress, error handling and summaries |
+
+The following diagrams describe the optional Work pipeline in the separate Pages topology. The single Worker uses its own asset binding and shares the API stages.
 
 ## High-level shape
 
@@ -49,7 +93,7 @@ flowchart LR
     UI -- "/api (proxied)" --> Routes
 ```
 
-## Briefing pipeline (the main flow)
+## Work briefing flow
 
 This is the load-bearing dataflow — what happens when cron (or a manual `/api/briefing/generate`) runs:
 
@@ -114,7 +158,7 @@ See [notifications help doc](../src/frontend/help/reference/notifications.md) fo
 
 ## Auth
 
-Production runs in `cloudflare-access` mode: Cloudflare Access in front of the Pages site authenticates the user, and the worker re-verifies the `Cf-Access-Jwt-Assertion` header against Cloudflare's JWKS (signature + `iss` + `aud` + `exp`) before reading the email claim. An email allowlist (`ALLOWED_EMAIL_DOMAINS` / `ALLOWED_EMAILS`) runs as defense in depth behind the Access policy. See ADR 0006 for the registry shape and `.cursor/skills/auth-providers/` for adding new providers (e.g. for non-Cloudflare deployments behind oauth2-proxy / Pomerium / Tailscale Serve).
+The split deployment runs in `cloudflare-access` mode: Cloudflare Access in front of the Pages site authenticates the user, and the worker re-verifies the `Cf-Access-Jwt-Assertion` header against Cloudflare's JWKS (signature + `iss` + `aud` + `exp`) before reading the email claim. An email allowlist (`ALLOWED_EMAIL_DOMAINS` / `ALLOWED_EMAILS`) runs as defense in depth behind the Access policy. See ADR 0006 for the registry shape and `.cursor/skills/auth-providers/` for adding new providers (e.g. for non-Cloudflare deployments behind oauth2-proxy / Pomerium / Tailscale Serve).
 
 The first user to provision a fresh deployment is automatically the admin (atomic check in `worker/middleware/user-context.ts`). Admins can change deployment-wide settings (sources, AI models, voice defaults, budget caps); regular users can only edit personalization (About, Focus, relevance filter). The allowlist check is load-bearing here — it runs inside `provider.authenticate(...)` upstream of the bootstrap INSERT, so a non-allowlisted attacker on a fresh deploy cannot capture admin.
 
@@ -133,7 +177,7 @@ When tracing an issue, this is the call-graph order:
 
 1. **Frontend bug?** Start at `src/frontend/pages/<Page>.tsx`. The page uses hooks from `src/frontend/hooks/` for data, components from `src/frontend/components/` for UI.
 2. **API behaviour?** Start at `src/worker/routes/<resource>.ts`. The route delegates to a service in `src/worker/services/` for the business logic.
-3. **Pipeline behaviour?** Start at `src/worker/services/briefing-generator.ts`. Read top-down — it's organized as the 9 numbered steps from the diagram above.
+3. **Pipeline behavior** starts in `src/worker/services/briefing-generator.ts`. Use the stage map above to follow the data.
 4. **Auth / user context?** `src/worker/middleware/user-context.ts` resolves `c.get("user")`.
 5. **Adapter / provider behaviour?** The three registries: `worker/integrations/llm`, `worker/integrations/tts`, `worker/sources/`.
 

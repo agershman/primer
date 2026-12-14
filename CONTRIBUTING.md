@@ -21,18 +21,17 @@ The codebase is the source of truth — when this guide and the code disagree, f
 
 ## Getting set up
 
-Read [`src/frontend/help/getting-started/setup.md`](src/frontend/help/getting-started/setup.md) end-to-end first. The summary:
+Install Bun 1.3.10 and a recent Node 22 or 24 runtime. Use a fresh checkout with local D1 for the illustrated collection. Run these commands from the repository root.
 
-```bash
-git clone <repo-url> && cd primer
-bun install
-cp wrangler.api.example.toml wrangler.api.toml   # fill in the placeholders
-# Drop your API keys in .dev.vars (one KEY=value per line)
-bun run db:migrate                               # apply local D1 migrations
-bun run dev                                      # worker on :8787, vite on :5173
+```sh
+bun install --frozen-lockfile
+bun run db:reader
+bun run dev:reader
 ```
 
-You need at least one LLM provider key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). Linear / Slack / GitHub / incident.io / ElevenLabs are optional. Each integration has its own walkthrough under [`src/frontend/help/credentials/`](src/frontend/help/credentials/) covering the credential format, exact permissions Primer needs, and how to verify.
+Open [the reader](http://localhost:5180) or [Work](http://localhost:5180/work). The local config uses a development identity. Keep it on loopback. For a populated work demo run `bun run demo`. To connect real providers see [Work setup](src/frontend/help/getting-started/setup.md). Keep credentials out of the repo.
+
+`bun run verify` runs the CI checks and build. `bun run lint:details` explains existing warnings. A warning in a new file or an increase in a file’s count for a rule fails lint. When resolving an existing issue, reduce the matching entry in `scripts/lint-baseline.json`. For UI changes run `bun run test:e2e:install` once and `bun run test:e2e` after editing.
 
 ## Development loop
 
@@ -54,6 +53,8 @@ When in doubt: read the canonical script list in [`package.json`](package.json) 
 
 ## Project structure
 
+See [the reader and briefing maps](dev-docs/architecture.md). The tree below describes the original work features.
+
 ```text
 src/
 ├── frontend/                  React + Vite SPA
@@ -74,7 +75,7 @@ migrations/                    Numbered D1 SQL migrations (NNNN_description.sql)
 tests/unit/                    Vitest unit tests
 dev-docs/                      Architecture diagram + ADRs for non-obvious decisions
 .cursor/skills/                Task-specific guides (source-providers, add-llm-adapter, …)
-.github/workflows/             CI (checks.yml) + deploy (deploy.yml)
+.github/workflows/             CI checks only
 ```
 
 For the deeper architecture tour, start with [`dev-docs/architecture.md`](dev-docs/architecture.md) — it has the system shape, the briefing pipeline diagram, and pointers to the three registry-pattern extension points. For non-obvious design decisions ("why a custom event bus?", "why source-text contract tests?"), see [`dev-docs/adrs/`](dev-docs/adrs/).

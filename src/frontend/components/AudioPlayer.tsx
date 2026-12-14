@@ -537,6 +537,7 @@ export function AudioPlayer({
   if (compact && state === "idle") {
     return (
       <button
+        type="button"
         onClick={toggle}
         className="inline-flex items-center gap-1.5 font-ui text-xs text-text-dim hover:text-accent transition-colors min-h-[44px]"
         title="Listen to this article"
@@ -578,6 +579,7 @@ export function AudioPlayer({
 
       {/* Play / pause */}
       <button
+        type="button"
         onClick={toggle}
         disabled={state === "loading"}
         className="shrink-0 flex items-center justify-center h-8 w-8 rounded-full border border-border hover:bg-surface-hover transition-colors disabled:opacity-50"

@@ -13,6 +13,7 @@
  * neighbouring `session-features-personalization.test.ts` tests.
  */
 
+import { readBriefingPipeline } from "../helpers/source";
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -41,7 +42,7 @@ describe("focus-steering — additive refresh path", () => {
   });
 
   it("briefing-generator detects the additive-refresh path by querying existing pieces", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toContain("isAdditiveRefresh");
     expect(src).toMatch(/SELECT id, position, concepts FROM teaching_pieces/);
     // Builds a Set of concept ids already covered so the candidate
@@ -50,7 +51,7 @@ describe("focus-steering — additive refresh path", () => {
   });
 
   it("candidate gathering filters out concepts already covered by existing pieces", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     // The P1 active-work filter, P2 adjacent-match filter, and P4
     // decay filter all consult `existingPieceConceptIds` so a
     // refresh doesn't re-teach what's already on the briefing.
@@ -59,7 +60,7 @@ describe("focus-steering — additive refresh path", () => {
   });
 
   it("selection caps new pieces to MAX_REFRESH_ADDITIONS on the additive path", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toContain("MAX_REFRESH_ADDITIONS");
     expect(src).toMatch(/maxNewPieces = isAdditiveRefresh \? BRIEFING_RULES\.MAX_REFRESH_ADDITIONS/);
     // The new-piece position counter starts AFTER the highest
@@ -86,21 +87,21 @@ describe("focus-steering — additive refresh path", () => {
   });
 
   it("teaching-piece INSERT stamps focus_version_id on new pieces", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     expect(src).toMatch(/INSERT INTO teaching_pieces[\s\S]*focus_version_id/);
     // The bind list ends with focusVersionId after seriesId / partNumber.
     expect(src).toMatch(/seriesId,\s*\n?\s*partNumber,\s*\n?\s*focusVersionId,/);
   });
 
   it("calibration quiz generation is skipped on additive refreshes", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     // The lowestDepthTarget lookup short-circuits to undefined when
     // we're refreshing — the existing briefing's quiz stays valid.
     expect(src).toMatch(/lowestDepthTarget = isAdditiveRefresh\s*\?\s*undefined/);
   });
 
   it("MIN_PIECES + must-include-current-work invariants only enforce on fresh generation", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await readBriefingPipeline();
     // Both invariants are guarded by `!isAdditiveRefresh` so a
     // refresh that legitimately produces 0 new pieces doesn't get
     // padded with off-focus content.

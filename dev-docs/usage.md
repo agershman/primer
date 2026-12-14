@@ -1,5 +1,7 @@
 # Day-to-Day Usage
 
+Start at `/` for the [illustrated reader](../README.md). This guide covers Work at `/work`. Configure feeds in Settings. **Suggest sources** uses a model to propose candidates. Review each one before adding it. Long generation requests use a streaming keepalive. Follow the notification bell for completion if you leave the page.
+
 This is the in-depth user guide for Primer's reading surface — briefings, deep dives, calibration, chat, audio, settings, keyboard shortcuts, and the analytics page. The [README](../README.md) covers the high-level shape; this file covers the per-feature behavior.
 
 For per-page user-facing documentation served inside the app, see `src/frontend/help/` (rendered at `/help` in the running deployment).

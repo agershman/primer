@@ -227,7 +227,7 @@ describe("piece routes — source code contracts", () => {
 
   describe("source provenance", () => {
     it("generator persists source_context JSON per teaching piece", async () => {
-      const src = await readRepoFile("src/worker/services/briefing-generator.ts");
+      const src = await readRepoFile("src/worker/services/briefing-generator/write-pieces.ts");
       expect(src).toContain("source_context");
       expect(src).toContain("JSON.stringify(target.sourceContext");
     });

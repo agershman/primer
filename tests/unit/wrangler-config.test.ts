@@ -24,12 +24,17 @@
  * either file, this test fails before deployment.
  */
 
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(__dirname, "..", "..");
-const read = (p: string) => readFile(resolve(REPO_ROOT, p), "utf-8");
+// Validate a local deployment file when present. Clean checkouts have only the template.
+const read = (p: string) => {
+  const file = p === "wrangler.api.toml" && !existsSync(resolve(REPO_ROOT, p)) ? "wrangler.api.example.toml" : p;
+  return readFile(resolve(REPO_ROOT, file), "utf-8");
+};
 
 const FILES_THAT_MUST_SET_CPU_MS = ["wrangler.api.toml", "wrangler.api.example.toml"];
 

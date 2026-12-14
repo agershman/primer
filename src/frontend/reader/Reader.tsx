@@ -1,0 +1,205 @@
+import { ArrowRight, Bookmark, BookOpen, Layers, NotebookPen, PenLine, Route, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { collection } from "../../shared/collection";
+import { type Lesson, nextDay, pickEdition, type Shelf } from "../../shared/reading";
+
+import { Article } from "./Article";
+import { Ask } from "./Ask";
+import { Review, Saved, Trails } from "./Collection";
+import { Today } from "./Today";
+import { useShelf } from "./useShelf";
+import { World } from "./World";
+import "./reader.css";
+
+function calendarDay() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+const tabs = [
+  ["/", "Today", BookOpen],
+  ["/trails", "Trails", Route],
+  ["/review", "Review", Layers],
+  ["/saved", "Saved", Bookmark],
+] as const;
+
+export function Reader() {
+  const { data, update, include, error, pending } = useShelf();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const path = pathname.replace(/\/$/, "") || "/";
+  const [today, setToday] = useState(calendarDay);
+  const [back, setBack] = useState(false);
+  const state = data?.state;
+  const lessons = state?.audience === "young" ? collection : [...collection, ...(data?.lessons ?? [])];
+  const byId = (id: string | null) => lessons.find((l) => l.id === id);
+  const due = lessons
+    .filter((l) => state?.history[l.id] && state.history[l.id].due <= today)
+    .sort((a, b) => (state?.history[a.id]?.due ?? "").localeCompare(state?.history[b.id]?.due ?? ""));
+
+  useEffect(() => {
+    const wake = () => setToday(calendarDay());
+    document.addEventListener("visibilitychange", wake);
+    const timer = window.setInterval(wake, 60000);
+    return () => {
+      document.removeEventListener("visibilitychange", wake);
+      clearInterval(timer);
+    };
+  }, []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.title =
+      path === "/"
+        ? "Primer"
+        : (path.startsWith("/read/") ? "Read" : path[1].toUpperCase() + path.slice(2)) + " · Primer";
+  }, [path]);
+  const recent =
+    state &&
+    Object.entries(state.history)
+      .sort((a, b) => b[1].seen.localeCompare(a[1].seen))
+      .map(([key]) => byId(key))
+      .find(Boolean);
+  useEffect(() => {
+    if (path !== "/" || !state || state.first || state.edition === today) return;
+
+    const away = !!(state.last && nextDay(state.last, 21) <= today);
+    setBack(away);
+    const next =
+      away &&
+      recent &&
+      lessons.find((l) => l.trail === recent.trail && !state.history[l.id] && !state.muted.includes(l.id));
+    update({ last: today, edition: today, featured: (next || pickEdition(lessons, state, today))?.id ?? null });
+  }, [path, state, lessons, recent, today, update]);
+  function open(l: Lesson) {
+    if (l.generated) include(l);
+    setBack(false);
+    update({
+      first: false,
+      featured: l.id,
+      last: today,
+      edition: today,
+      muted: state?.muted.filter((id) => id !== l.id) ?? [],
+    });
+    navigate("/read/" + l.id);
+  }
+  function surprise() {
+    const options = lessons.filter((l) => !state?.muted.includes(l.id) && l.id !== state?.featured);
+    const fresh = options.filter((l) => !state?.history[l.id]);
+    const pool = fresh.length ? fresh : options.length ? options : collection;
+    open(pool[Math.floor(Math.random() * pool.length)]);
+  }
+  const feature = byId(state?.featured ?? null);
+  const notice = error && (
+    <aside className="notice" role="alert">
+      {error}{" "}
+      <button type="button" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+    </aside>
+  );
+  if (!data || !state)
+    return (
+      <div className="edition">
+        <main className="measure">
+          <div className="mast">
+            Primer<b>.</b>
+          </div>
+          {notice || <p role="status">Opening your edition…</p>}
+        </main>
+      </div>
+    );
+  const asking = path === "/ask" || (path === "/" && state.first);
+  const current = path.startsWith("/read/") ? byId(path.split("/")[2]) : undefined;
+  const trailNames = Array.from(new Set(lessons.map((l) => l.trail)));
+  function content(s: Shelf) {
+    if (asking)
+      return <Ask state={s} lessons={lessons} canResearch={!!data?.canResearch} open={open} surprise={surprise} />;
+    if (path === "/world")
+      return (
+        <World canResearch={data?.canResearch ?? false} state={s} update={update} today={today} trails={trailNames} />
+      );
+    if (path === "/trails") return <Trails lessons={lessons} state={s} trailNames={trailNames} />;
+    if (path === "/saved") return <Saved saved={s.saved.map(byId).filter((l): l is Lesson => !!l)} />;
+    if (path === "/review") return <Review today={today} state={s} update={update} due={due} lessons={lessons} />;
+    if (current)
+      return (
+        <Article
+          key={current.id}
+          lesson={current}
+          state={s}
+          today={today}
+          update={update}
+          next={lessons.find(
+            (l) => l.trail === current.trail && l.id !== current.id && !s.history[l.id] && !s.muted.includes(l.id),
+          )}
+        />
+      );
+    if (path === "/")
+      return (
+        <Today
+          recent={recent}
+          feature={feature}
+          lessons={lessons}
+          state={s}
+          today={today}
+          update={update}
+          back={back}
+          onChoose={() => setBack(false)}
+        />
+      );
+    return (
+      <main className="measure">
+        <h1>Lesson unavailable</h1>
+        <Link to="/trails" className="under">
+          Open the collection
+        </Link>
+      </main>
+    );
+  }
+  return (
+    <div className="edition">
+      <div className="paper">
+        <header>
+          <Link to="/" className="mast">
+            Primer<b>.</b>
+          </Link>
+          <nav aria-label="Reader">
+            {tabs.map(([url, label, Icon]) => (
+              <Link key={url} to={url} aria-current={path === url ? "page" : undefined}>
+                <Icon />
+                {label}
+                {url === "/review" && due.length > 0 && <sup>{due.length}</sup>}
+              </Link>
+            ))}
+          </nav>
+          <div className="tools">
+            {pending > 0 && <small role="status">Saving…</small>}
+            {!asking && (
+              <Link to="/ask" aria-label="Ask Primer">
+                <PenLine />
+                <span>Ask Primer</span>
+              </Link>
+            )}
+            <Link to="/world" className="profile" aria-label="Your world">
+              <UserRound />
+              <span>Your world</span>
+            </Link>
+          </div>
+        </header>
+        {notice}
+        {content(state)}
+        <footer>
+          <Link to="/world">
+            <NotebookPen /> Your world
+          </Link>
+          {state.audience !== "young" && (
+            <Link to="/work">
+              Work briefing <ArrowRight />
+            </Link>
+          )}
+        </footer>
+      </div>
+    </div>
+  );
+}

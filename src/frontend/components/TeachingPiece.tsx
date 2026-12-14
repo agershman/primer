@@ -139,6 +139,7 @@ export function TeachingPiece({
           <>
             <span className="text-text-faint">·</span>
             <button
+              type="button"
               onClick={() => onToggleBookmark(piece.id)}
               className={`font-ui text-[10px] transition-colors ${
                 isBookmarked ? "text-accent" : "text-text-faint hover:text-accent"
@@ -196,6 +197,7 @@ export function TeachingPiece({
 
       {piece.why_chosen && (
         <button
+          type="button"
           onClick={() => setWhyExpanded(!whyExpanded)}
           className="font-ui text-xs text-text-faint hover:text-text-dim transition-colors mb-3 min-h-[44px] flex items-center"
         >
@@ -402,6 +404,7 @@ function ModelFooter({
             non-admin POSTs to /api/piece/:id/regenerate. */}
         <AdminOnly>
           <button
+            type="button"
             onClick={() => setExpanded(!expanded)}
             className="font-mono text-[10px] text-text-dim hover:text-accent transition-colors"
           >
@@ -431,6 +434,7 @@ function ModelFooter({
             )}
           </select>
           <button
+            type="button"
             onClick={handleRegenerate}
             disabled={regenerating || !selectedModel}
             className="px-2.5 py-1 rounded-md bg-accent text-white border border-accent text-xs font-mono font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"

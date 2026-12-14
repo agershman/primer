@@ -108,6 +108,7 @@ export function ConceptList({
           {(["depth", "name", "exposure"] as SortField[]).map((field) => (
             <Tooltip key={field} content={SORT_TOOLTIPS[field]}>
               <button
+                type="button"
                 onClick={() => onSortChange(field)}
                 className={`min-h-[44px] rounded-md px-3 py-1.5 font-ui text-xs transition-colors ${
                   sort === field ? "bg-surface text-text-primary font-medium" : "text-text-dim hover:text-text-primary"
@@ -130,7 +131,7 @@ export function ConceptList({
           return (
             <div key={concept.id} className="group">
               <div className="flex items-center -mx-2 px-2 rounded-md hover:bg-surface-hover transition-colors">
-                <button onClick={() => toggle(concept.id)} className="flex-1 text-left py-3 min-h-[44px]">
+                <button type="button" onClick={() => toggle(concept.id)} className="flex-1 text-left py-3 min-h-[44px]">
                   <div className={`flex items-center gap-3 ${suppressed ? "opacity-50" : ""}`}>
                     <DepthIndicator depth={concept.depth} />
                     <span

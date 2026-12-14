@@ -29,7 +29,7 @@ test.describe("First-run onboarding → sources step → PATCH /api/settings", (
     // is much easier when it's all in one place.
     const recorder = await mockApi(page);
 
-    await page.goto("/");
+    await page.goto("/work");
 
     // Onboarding overlay mounts because /api/me returns no
     // about/focus (DEFAULT_USER in api-mocks.ts).

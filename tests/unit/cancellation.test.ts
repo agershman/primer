@@ -66,7 +66,7 @@ describe("cancel storage model", () => {
     // (see services/briefing/shared.ts). The contract is the
     // same — assert against either location via the split-source
     // reader so the test holds across both.
-    const src = await readSrc("src/worker/services/briefing-generator.ts");
+    const src = await readRepoFile("src/worker/services/briefing-generator/shared.ts");
     const match = src.match(/(?:async function|export async function) checkCancelled[\s\S]*?^\}/m);
     expect(match).not.toBeNull();
     expect(match?.[0]).toContain("cancel_requested");
@@ -80,7 +80,7 @@ describe("cancel storage model", () => {
   });
 
   it("the teaching-piece loop has a mid-step cancel checkpoint", async () => {
-    const src = await readRepoFile("src/worker/services/briefing-generator.ts");
+    const src = await readRepoFile("src/worker/services/briefing-generator/write-pieces.ts");
     const loopMatch = src.match(
       /for \(let ti = 0; ti < selected\.length; ti \+= 2\) \{[\s\S]*?Promise\.all/,
     );

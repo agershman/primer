@@ -105,6 +105,7 @@ export function GenerationProgress({
         <div className="flex items-center gap-2">
           {!showForceStop && (
             <button
+              type="button"
               onClick={onCancel}
               disabled={cancelling}
               className="shrink-0 px-2.5 py-1 rounded-md border border-border font-ui text-xs text-text-dim hover:text-negative hover:border-negative transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-text-dim disabled:hover:border-border"
@@ -114,6 +115,7 @@ export function GenerationProgress({
           )}
           {showForceStop && (
             <button
+              type="button"
               onClick={onForceReset}
               className="shrink-0 px-2.5 py-1 rounded-md border border-negative bg-negative-dim font-ui text-xs text-negative hover:bg-negative hover:text-white transition-colors"
             >

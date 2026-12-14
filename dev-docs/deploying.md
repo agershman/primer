@@ -1,5 +1,7 @@
 # Deploying Primer (Cloudflare hosting)
 
+> For a single private hostname, start with [the personal Worker runbook](personal.md). The rest of this guide covers the separate API and Pages deployment, including its larger CPU configuration.
+
 Primer is a Cloudflare-native deployment — there's no other infrastructure to provision. This document covers what you'll need from Cloudflare, every configurability knob, the auth model, security practices, and a cost estimate with illustrative single-user workloads so you can plan a budget before the first deploy.
 
 For the step-by-step deploy commands themselves, see [Production setup (one-time)](#production-setup-one-time) below or the help doc at [`src/frontend/help/ops/deploying-primer.md`](../src/frontend/help/ops/deploying-primer.md).

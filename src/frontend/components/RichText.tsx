@@ -417,6 +417,7 @@ export function CodeBlock({ value, language }: { value: string; language?: strin
         <span className="lowercase">{language ?? "code"}</span>
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={cycleCodeTheme}
             className="transition-colors hover:opacity-100 opacity-70"
             title={`Code theme: ${themeLabel} — click to switch to ${themeNextLabel}`}
@@ -425,6 +426,7 @@ export function CodeBlock({ value, language }: { value: string; language?: strin
             ◐ {themeLabel}
           </button>
           <button
+            type="button"
             onClick={handleCopy}
             className="transition-colors hover:opacity-100 opacity-70"
             title="Copy to clipboard"
@@ -486,6 +488,7 @@ export function RichText({ blocks, bookmarkedBlock, onBookmarkBlock }: RichTextP
         const isBookmarked = bookmarkedBlock === i;
         const bookmarkBtn = onBookmarkBlock ? (
           <button
+            type="button"
             onClick={() => onBookmarkBlock(i)}
             className={`absolute -left-5 top-[0.35em] opacity-0 group-hover:opacity-100 transition-opacity ${
               isBookmarked ? "!opacity-100 text-accent" : "text-text-faint hover:text-accent"

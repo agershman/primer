@@ -428,19 +428,19 @@ describe("classifier source pinning", () => {
 
 describe("pipeline wiring (briefing-generator)", () => {
   it("imports the classifier and invokes both helpers", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     expect(src).toMatch(
-      /import \{[\s\S]*findCandidatePredecessors[\s\S]*\}\s+from\s+"\.\/continuation-classifier\.js"/,
+      /import \{[\s\S]*findCandidatePredecessors[\s\S]*\}\s+from\s+"\.\.\/continuation-classifier\.js"/,
     );
     expect(src).toMatch(
-      /import \{[\s\S]*classifyDraft[\s\S]*\}\s+from\s+"\.\/continuation-classifier\.js"/,
+      /import \{[\s\S]*classifyDraft[\s\S]*\}\s+from\s+"\.\.\/continuation-classifier\.js"/,
     );
     expect(src).toContain("findCandidatePredecessors(db, userId,");
     expect(src).toContain("classifyDraft(");
   });
 
   it("REDUNDANT branch skips the INSERT and accumulates a redundant_drafts entry", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     expect(src).toContain('classification?.classification === "REDUNDANT"');
     expect(src).toContain("redundantDrafts.push(");
     // The continue keeps the loop on the next target — no INSERT runs
@@ -449,7 +449,7 @@ describe("pipeline wiring (briefing-generator)", () => {
   });
 
   it("ADDITIVE branch backfills the predecessor's series identity when needed", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     expect(src).toContain('classification?.classification === "ADDITIVE_CONTINUATION"');
     // First-time series formation: predecessor gets series_id + part_number = 1
     expect(src).toMatch(
@@ -463,14 +463,14 @@ describe("pipeline wiring (briefing-generator)", () => {
   });
 
   it("ADDITIVE branch passes a continuation context into the second teaching-piece pass", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     expect(src).toContain("continuation: {");
     expect(src).toContain("predecessorTitle: pred.title");
     expect(src).toContain("newPartNumber: partNumber");
   });
 
   it("the INSERT writes series_id and part_number alongside the new piece", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     // `focus_version_id` joined the column list after series_id /
     // part_number so each piece can be attributed to the focus
     // statement that shaped it (used by the additive-refresh path).
@@ -482,19 +482,19 @@ describe("pipeline wiring (briefing-generator)", () => {
   });
 
   it("REDUNDANT entries snapshot the predecessor's briefing_date for the chip's deep link", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     expect(src).toContain("predecessor_briefing_date: pred.briefingDate");
   });
 
   it("redundantDrafts is persisted in a single UPDATE at the end of the piece loop", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     expect(src).toMatch(
       /UPDATE briefings SET redundant_drafts = \? WHERE id = \?/,
     );
   });
 
   it("classifier failures fall through to NOVEL (pipeline never drops a piece)", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     // A try/catch wraps the classifier call site; the catch warns but
     // leaves classification null, which the rest of the loop treats as
     // NOVEL (no series fields set, INSERT runs as before).

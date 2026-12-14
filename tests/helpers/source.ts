@@ -86,3 +86,6 @@ export async function readSplitSourceFrom(repoRoot: string, relPath: string): Pr
   }
   return [head, ...tails].join("\n");
 }
+
+// Cross-stage wiring contracts. Prefer reading one stage for local behavior.
+export const readBriefingPipeline = () => readSplitSource("src/worker/services/briefing-generator.ts");

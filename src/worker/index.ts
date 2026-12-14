@@ -12,6 +12,7 @@ import { notificationRoutes } from "./routes/notifications.js";
 import { pieceRoutes } from "./routes/pieces.js";
 import { previewRoutes } from "./routes/preview.js";
 import { quizRoutes } from "./routes/quiz.js";
+import { readingRoutes } from "./routes/reading.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { sourceInstanceRoutes } from "./routes/source-instances.js";
 import { sourcesRoutes } from "./routes/sources.js";
@@ -30,6 +31,7 @@ app.use("/api/*", cors());
 app.use("/api/*", userContext);
 
 app.route("/api", systemRoutes);
+app.route("/api", readingRoutes);
 app.route("/api", briefingRoutes);
 app.route("/api", pieceRoutes);
 app.route("/api", conceptRoutes);

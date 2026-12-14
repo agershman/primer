@@ -77,6 +77,7 @@ export function ConceptsPage() {
 
           <div className="flex items-center rounded-md border border-border overflow-hidden">
             <button
+              type="button"
               onClick={() => setViewMode("trails")}
               className={`px-3 py-1 font-ui text-xs transition-colors ${
                 viewMode === "trails" ? "bg-surface-active text-text-primary" : "text-text-dim hover:text-text-primary"
@@ -85,6 +86,7 @@ export function ConceptsPage() {
               Trails
             </button>
             <button
+              type="button"
               onClick={() => setViewMode("all")}
               className={`px-3 py-1 font-ui text-xs transition-colors ${
                 viewMode === "all" ? "bg-surface-active text-text-primary" : "text-text-dim hover:text-text-primary"

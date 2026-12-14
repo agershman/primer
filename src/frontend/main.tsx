@@ -1,10 +1,26 @@
 /// <reference types="vite/client" />
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
-import { App } from "./App";
-import { DemoModeProvider } from "./hooks/useDemoMode";
+import { BrowserRouter, useLocation } from "react-router-dom";
+import { DemoModeProvider, useDemoMode } from "./hooks/useDemoMode";
+import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./styles/tokens.css";
+import { Reader } from "./reader/Reader";
+
+const Work = lazy(() => import("./App").then(({ App }) => ({ default: App })));
+function Shell() {
+  const { isDemoMode } = useDemoMode();
+  const { pathname } = useLocation();
+  return !isDemoMode && /^\/(world|ask|trails|review|saved|read\/[a-z0-9-]+)?\/?$/.test(pathname) ? (
+    <Reader />
+  ) : (
+    <Suspense fallback={<main role="status">Opening Work…</main>}>
+      <Work />
+    </Suspense>
+  );
+}
 
 // The standalone local demo uses its own origin. Set the flag before the
 // first render so even initial data loads go through the fixture resolver.
@@ -12,11 +28,13 @@ if (import.meta.env.DEV && import.meta.env.MODE === "demo") {
   localStorage.setItem("primer:demo-mode", "1");
 }
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) throw Error("Missing root element");
+createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
       <DemoModeProvider>
-        <App />
+        <Shell />
       </DemoModeProvider>
     </BrowserRouter>
   </StrictMode>,

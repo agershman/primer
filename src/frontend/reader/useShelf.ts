@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Lesson, ReaderData, Shelf } from "../../shared/reading";
+import { apiGet, apiPost } from "../utils/api";
+export type Update = (patch: Partial<Shelf>) => void;
+// Serialize writes in click order. A stale tab must never overwrite another device's changes.
+export function useShelf() {
+  const [data, setData] = useState<ReaderData>();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(0);
+  const current = useRef<Shelf | null>(null);
+  const queue = useRef(Promise.resolve(0));
+  useEffect(() => {
+    let active = true;
+    apiGet<ReaderData>("/reader")
+      .then((result) => {
+        if (!active) return;
+        if (!result.state) throw Error();
+        current.current = result.state;
+        queue.current = Promise.resolve(result.revision);
+        setData(result);
+      })
+      .catch(() => {
+        if (active) setError("Your shelf couldn’t be opened. Your session may have expired.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const update = useCallback<Update>((changes) => {
+    if (!current.current) return;
+    const state = { ...current.current, ...changes };
+    current.current = state;
+    setData((prev) => prev && { ...prev, state });
+    setPending((v) => v + 1);
+    queue.current = queue.current
+      .then(async (revision) => {
+        if (revision < 0) return -1;
+        try {
+          return (await apiPost<{ revision: number }>("/reader/state", { state, revision })).revision;
+        } catch (e) {
+          setError(
+            String(e).includes("409")
+              ? "Another device saved changes first. Your latest edits here are unsaved."
+              : "Changes couldn’t be saved. Copy any new notes before reloading.",
+          );
+          return -1;
+        }
+      })
+      .finally(() => setPending((v) => v - 1));
+  }, []);
+  useEffect(() => {
+    if (!pending && !(data && error)) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pending, error, data]);
+  function include(lesson: Lesson) {
+    setData((prev) => prev && { ...prev, lessons: [lesson, ...prev.lessons.filter((l) => l.id !== lesson.id)] });
+  }
+  return { data, update, include, error, pending };
+}

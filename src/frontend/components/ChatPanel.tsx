@@ -235,6 +235,7 @@ function ThreadPicker({
   return (
     <div className="border-b border-border-subtle bg-surface/50 max-h-48 overflow-y-auto">
       <button
+        type="button"
         onClick={onNew}
         className="flex w-full items-center gap-2 px-4 py-2.5 font-ui text-xs text-accent hover:bg-surface-hover transition-colors min-h-[44px]"
       >
@@ -260,6 +261,7 @@ function ThreadPicker({
           }`}
         >
           <button
+            type="button"
             onClick={() => onSelect(thread.id)}
             className="flex-1 text-left truncate font-ui text-xs text-text-secondary"
           >
@@ -271,6 +273,7 @@ function ThreadPicker({
             )}
           </button>
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               onDelete(thread.id);
@@ -585,6 +588,7 @@ export function ChatPanel({ chat, onClose }: ChatPanelProps) {
         <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <button
+              type="button"
               onClick={() => {
                 setPickerOpen(!pickerOpen);
                 setModelPickerOpen(false);
@@ -610,6 +614,7 @@ export function ChatPanel({ chat, onClose }: ChatPanelProps) {
             </button>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-md text-text-dim hover:text-text-primary hover:bg-surface-hover transition-colors min-h-[44px] min-w-[44px]"
             aria-label="Close chat"

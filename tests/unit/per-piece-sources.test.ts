@@ -32,7 +32,7 @@ describe("server: per-piece source_context is captured + plumbed end-to-end", ()
   });
 
   it("briefing-generator stringifies SourceDescriptor[] into source_context on insert", async () => {
-    const src = await read("src/worker/services/briefing-generator.ts");
+    const src = await read("src/worker/services/briefing-generator/write-pieces.ts");
     expect(src).toMatch(/JSON\.stringify\(target\.sourceContext \?\? \[\]\)/);
   });
 

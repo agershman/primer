@@ -28,6 +28,7 @@ export function CalibrationQuiz({ initialQuiz, inline = false }: CalibrationQuiz
         <QuizAssessment assessment={assessment} />
         <div className="flex flex-col sm:flex-row gap-3 mt-4">
           <button
+            type="button"
             onClick={async () => {
               clearAssessment();
               setAnswer("");
@@ -104,6 +105,7 @@ export function CalibrationQuiz({ initialQuiz, inline = false }: CalibrationQuiz
       )}
       <div className="flex flex-col sm:flex-row gap-3 mt-3">
         <button
+          type="button"
           onClick={async () => {
             await submit(answer);
           }}
@@ -117,6 +119,7 @@ export function CalibrationQuiz({ initialQuiz, inline = false }: CalibrationQuiz
           {submitting ? "Assessing…" : "Submit"}
         </button>
         <button
+          type="button"
           onClick={async () => {
             await submit("I don't know");
           }}
@@ -126,6 +129,7 @@ export function CalibrationQuiz({ initialQuiz, inline = false }: CalibrationQuiz
           I don't know
         </button>
         <button
+          type="button"
           disabled={submitting}
           onClick={async () => {
             try {

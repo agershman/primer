@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readBriefingPipeline } from "../helpers/source";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -8,7 +7,7 @@ import { describe, expect, it } from "vitest";
  *
  * Why a source-text pin rather than a behaviour test: the metadata
  * fields are JSON blobs on `briefing_timings.metadata`, written
- * deep inside `generateDailyBriefing` (~1500 lines, multiple LLM
+ * across the briefing stages (multiple LLM
  * calls, multiple DB roundtrips). A full behavioural test would
  * have to stand up D1 + every LLM client + every source provider,
  * mock-record the recordTiming arguments, and unwind a try/catch
@@ -24,10 +23,9 @@ import { describe, expect, it } from "vitest";
  * in `src/worker/routes/briefing/extra.ts`.
  */
 
-const REPO_ROOT = resolve(__dirname, "..", "..");
 
 async function readSrc(): Promise<string> {
-  return readFile(resolve(REPO_ROOT, "src/worker/services/briefing-generator.ts"), "utf-8");
+  return readBriefingPipeline();
 }
 
 describe("Pipeline-trace metadata contract on briefing_timings", () => {

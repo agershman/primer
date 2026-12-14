@@ -393,6 +393,7 @@ export function BaselineQuiz() {
           <div className="flex flex-col sm:flex-row gap-3 mt-3">
             {currentIndex > 0 && (
               <button
+                type="button"
                 onClick={() => prev()}
                 className="min-h-[44px] rounded-md px-4 py-2 font-ui text-sm text-text-dim hover:text-text-primary hover:bg-surface-hover border border-border transition-colors"
               >
@@ -400,6 +401,7 @@ export function BaselineQuiz() {
               </button>
             )}
             <button
+              type="button"
               onClick={async () => {
                 await submitBaselineAnswer(current.id, answer);
                 setAnswer("");
@@ -416,6 +418,7 @@ export function BaselineQuiz() {
               {submitting ? "Submitting…" : currentIndex < questions.length - 1 ? "Submit & next" : "Submit"}
             </button>
             <button
+              type="button"
               onClick={async () => {
                 await submitBaselineAnswer(current.id, "I don't know");
                 setAnswer("");

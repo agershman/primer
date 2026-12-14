@@ -125,6 +125,7 @@ function BookmarkRow({
       )}
 
       <button
+        type="button"
         onClick={() => onRemove(bookmark.pieceId)}
         className="shrink-0 p-1.5 rounded-md text-text-faint hover:text-negative hover:bg-negative-dim transition-colors"
         title="Remove bookmark"

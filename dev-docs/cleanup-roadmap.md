@@ -1,34 +1,10 @@
 # Cleanup roadmap
 
-This file tracks the open follow-ups from the codebase health assessment plus the work that has shipped. Each item below is real work; the open ones are large enough to warrant their own dedicated session.
+## 1. Briefing generator split completed
 
-Pick an open item when you have a focused half-day or day available; they are roughly ordered by impact-per-hour-spent. Completed items live at the bottom for "why is this code shaped this way" archaeology.
+The daily coordinator delegates six stages to sibling modules. See [the stage map](architecture.md#work-briefing-stages). The remaining large modules are target selection and piece writing. Extract their pure decisions when changing those features, keeping the D1 round-trip tests intact.
 
-## 1. Split `briefing-generator.ts` into `services/briefing-generator/`
-
-**Status:** partial · **Effort remaining:** 3–6 h · **Blast radius:** high
-
-`src/worker/services/briefing-generator.ts` is ~1100 lines today; `generateDailyBriefing` itself still spans the bulk of that as nine numbered pipeline steps inline. The shared helpers (`safeStep`, `withRetry`, `updateProgress`, `checkCancelled`, `CancelledError`, `summarizeFeedSources`, `summarizeWorkContextSources`, the `BriefingResult` type) **have already been extracted** to [`src/worker/services/briefing-generator/shared.ts`](../src/worker/services/briefing-generator/shared.ts). Each step body still needs to move out.
-
-### Suggested decomposition
-
-```
-src/worker/services/briefing-generator/
-  shared.ts                   # DONE — safeStep, withRetry, updateProgress, CancelledError, …
-  fetch-work-context.ts       # Step 1 + 1a (slack relevance filter)
-  extract-concepts.ts         # Step 3
-  scan-adjacent.ts            # Step 5
-  select-targets.ts           # Step 6 (candidates → selected)
-  generate-pieces.ts          # Step 7 + continuation classification
-  generate-quiz.ts            # Step 8
-  finalize.ts                 # Step 9 + status update
-```
-
-`briefing-generator.ts` keeps its public path so existing imports (`import { generateDailyBriefing } from "./services/briefing-generator.js"`) stay green.
-
-### Why deferred
-
-Source-text contract tests pin on the shape of `briefing-generator.ts` (the per-step `safeStep` wrapping, the timing record calls). The route-split work used a sibling-folder pattern + a `readSplitSource` helper in [`tests/helpers/source.ts`](../tests/helpers/source.ts) — the same approach works here. Each step extraction is independent and reviewable as its own PR. Don't try to do all eight in one PR.
+The CI lint command enforces a per-file and per-rule warning baseline. Run `bun run lint:details` for the list. Reduce entries as you fix keyboard navigation, form labeling, hook dependencies and assertions in older Work components.
 
 ## 2. ~~Split kitchen-sink route files~~ — DONE
 

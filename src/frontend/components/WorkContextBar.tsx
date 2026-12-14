@@ -158,6 +158,7 @@ export function WorkContextBar({ sources }: WorkContextBarProps) {
         ))}
         {hasItems && (
           <button
+            type="button"
             onClick={() => setExpanded(!expanded)}
             className="font-mono text-[10px] text-text-faint hover:text-text-dim transition-colors"
           >
@@ -223,6 +224,7 @@ function SourceGroup({
       </div>
       {hasMore && (
         <button
+          type="button"
           onClick={() => setShowAll(!showAll)}
           className="mt-1 font-mono text-[10px] text-text-faint hover:text-text-dim transition-colors"
         >

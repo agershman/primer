@@ -50,7 +50,7 @@ export function createAuthProvider(env: Env): AuthProvider {
     // Access app. `jose.jwtVerify` matches if any AUD in the array
     // passes.
     const audience = parseAudience(audienceRaw);
-    const cacheKey = `cloudflare-access:${teamDomain}:${audienceRaw}`;
+    const cacheKey = JSON.stringify([mode, teamDomain, audienceRaw, env.ALLOWED_EMAILS, env.ALLOWED_EMAIL_DOMAINS]);
     const cached = providerCache.get(cacheKey);
     if (cached) return cached;
     const provider = new CloudflareAccessProvider({ teamDomain, audience, env });
@@ -61,7 +61,13 @@ export function createAuthProvider(env: Env): AuthProvider {
   if (mode === "dev-header") {
     const headerName = env.PRIMER_DEV_HEADER_NAME ?? "X-Primer-Dev-User";
     const envFallbackEmail = env.PRIMER_DEV_USER;
-    const cacheKey = `dev-header:${headerName}:${envFallbackEmail ?? ""}`;
+    const cacheKey = JSON.stringify([
+      mode,
+      headerName,
+      envFallbackEmail,
+      env.ALLOWED_EMAILS,
+      env.ALLOWED_EMAIL_DOMAINS,
+    ]);
     const cached = providerCache.get(cacheKey);
     if (cached) return cached;
     const provider = new DevHeaderProvider({ env, headerName, envFallbackEmail });
