@@ -179,6 +179,7 @@ export interface CreateMessageOptions {
 }
 
 export interface GenerateJsonOptions {
+  responseSchema?: Record<string, unknown>;
   spec: ModelSpec;
   system: string;
   user: string;

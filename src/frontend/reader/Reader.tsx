@@ -3,14 +3,15 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { collection } from "../../shared/collection";
 import { editionChoices } from "../../shared/edition";
+import { subjectOf } from "../../shared/learning";
 import { type Lesson, nextDay, pickEdition, type Shelf } from "../../shared/reading";
-
 import { Article } from "./Article";
 import { Ask } from "./Ask";
 import { Review, Saved, Trails } from "./Collection";
 import { readerDestination } from "./navigation";
 import { Sources } from "./Sources";
 import { Today } from "./Today";
+import { ResearchContext, useEditionJob } from "./useResearch";
 import { useShelf } from "./useShelf";
 import { World } from "./World";
 import "./reader.css";
@@ -37,13 +38,16 @@ export function Reader() {
   const state = data?.state;
   const discoveries = state?.audience === "young" ? [] : (data?.discoveries ?? []);
   const choices = state ? editionChoices(state, today, data?.following, discoveries) : [];
-  const lessons = state?.audience === "young" ? collection : [...collection, ...(data?.lessons ?? [])];
+  const samples = state?.audience === "young" || path === "/collection";
+  const personal = (data?.lessons ?? []).map((l) => ({ ...l, trail: subjectOf(l, state?.interests ?? []) }));
+  const lessons = samples ? collection : personal;
+  const library = state?.audience === "young" ? collection : [...personal, ...collection];
   const morning = lessons.find(
     (l) => l.generated && l.date === today && l.id.startsWith("morning-") && !state?.muted.includes(l.id),
   );
   const welcome = state?.first && !choices.length && !morning;
-  const byId = (id: string | null) => lessons.find((l) => l.id === id);
-  const due = lessons
+  const byId = (id: string | null) => library.find((l) => l.id === id);
+  const due = library
     .filter((l) => state?.history[l.id] && state.history[l.id].due <= today)
     .sort((a, b) => (state?.history[a.id]?.due ?? "").localeCompare(state?.history[b.id]?.due ?? ""));
 
@@ -59,7 +63,8 @@ export function Reader() {
   useEffect(() => {
     if (path === "/world" && hash === "#morning" && data?.canManageSources) {
       requestAnimationFrame(() => document.getElementById("morning")?.scrollIntoView());
-    } else if (path !== "/world" || hash !== "#ai-usage") window.scrollTo(0, 0);
+    } else if (hash === "#deeper") requestAnimationFrame(() => document.getElementById("deeper")?.scrollIntoView());
+    else if (path !== "/world" || hash !== "#ai-usage") window.scrollTo(0, 0);
     document.title =
       path === "/"
         ? "Primer"
@@ -88,7 +93,7 @@ export function Reader() {
         null,
     });
   }, [path, state, lessons, recent, today, update, discoveries, welcome]);
-  function open(l: Lesson) {
+  function open(l: Lesson, deeper = false) {
     if (l.generated) include(l);
     setBack(false);
     update({
@@ -98,7 +103,7 @@ export function Reader() {
       edition: today,
       muted: state?.muted.filter((id) => id !== l.id) ?? [],
     });
-    navigate("/read/" + l.id);
+    navigate("/read/" + l.id + (deeper ? "#deeper" : ""));
   }
   function surprise() {
     const options = lessons.filter((l) => !state?.muted.includes(l.id) && l.id !== state?.featured);
@@ -106,7 +111,10 @@ export function Reader() {
     const pool = fresh.length ? fresh : options.length ? options : collection;
     open(pool[Math.floor(Math.random() * pool.length)]);
   }
-  const feature = byId(state?.featured ?? null);
+  const feature =
+    lessons.find((l) => l.id === state?.featured) ??
+    (samples ? undefined : personal.find((l) => !state?.muted.includes(l.id)));
+  const job = useEditionJob(open, include, !!state && state.audience !== "young", data?.activeJob);
   const notice = error && (
     <aside className="notice" role="alert">
       {error}{" "}
@@ -120,12 +128,31 @@ export function Reader() {
   if (!data || !state)
     return (
       <div className="edition">
-        <main className="measure">
-          <div className="mast">
-            Primer<b>.</b>
-          </div>
-          {notice || <p role="status">Opening your edition…</p>}
-        </main>
+        <div className="paper">
+          <header>
+            <div className="mast">
+              Primer<b>.</b>
+            </div>
+            <nav aria-hidden="true">
+              {tabs.map(([url, label, Icon]) => (
+                <Link tabIndex={-1} to={url} key={url} aria-current={path === url ? "page" : undefined}>
+                  <Icon />
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          </header>
+          <main className="measure opening" aria-busy={!notice}>
+            {notice || (
+              <>
+                <span className="eyebrow" role="status">
+                  Opening your edition…
+                </span>
+                <div aria-hidden="true" className="skeleton" />
+              </>
+            )}
+          </main>
+        </div>
       </div>
     );
   const asking = path === "/ask" || (path === "/" && welcome);
@@ -137,7 +164,7 @@ export function Reader() {
         <Ask
           key={search}
           state={s}
-          lessons={lessons}
+          lessons={welcome ? library : lessons}
           canResearch={!!data?.canResearch && !data.aiPaused}
           open={open}
           surprise={surprise}
@@ -162,8 +189,7 @@ export function Reader() {
           morning={
             data && {
               paused: !!data.aiPaused,
-              open,
-              busy: pending > 0 || !!error,
+              busy: job.busy || pending > 0 || !!error,
               clear,
               lessons: data.lessons,
               refreshDaily,
@@ -179,7 +205,8 @@ export function Reader() {
           trails={trailNames}
         />
       );
-    if (path === "/trails") return <Trails lessons={lessons} state={s} trailNames={trailNames} />;
+    if (path === "/trails" || path === "/collection")
+      return <Trails samples={samples} lessons={lessons} state={s} trailNames={trailNames} />;
     if (path === "/saved") return <Saved saved={s.saved.map(byId).filter((l): l is Lesson => !!l)} />;
     if (path === "/review") return <Review today={today} state={s} update={update} due={due} lessons={lessons} />;
     if (current)
@@ -187,6 +214,7 @@ export function Reader() {
         <Article
           key={current.id}
           canManage={!!data?.canManageSources}
+          canResearch={!!data?.canResearch && !data.aiPaused}
           lesson={current}
           state={s}
           today={today}
@@ -201,7 +229,6 @@ export function Reader() {
         <Today
           morning={morning}
           choices={choices}
-          open={open}
           canResearch={!!data?.canResearch}
           paused={!!data?.aiPaused}
           canSchedule={!!data?.canManageSources}
@@ -262,7 +289,37 @@ export function Reader() {
           </div>
         </header>
         {notice}
-        {content(state)}
+        <ResearchContext.Provider value={job}>
+          {(job.busy || job.result || job.alert) && state.audience !== "young" && (
+            <aside className="job-status" role={job.alert ? "alert" : "status"}>
+              {job.busy ? (
+                <>
+                  <span className="working" />
+                  <span>
+                    {job.stage}… <small>You can keep browsing.</small>
+                  </span>
+                </>
+              ) : (
+                <>
+                  {job.result ? (
+                    <Link
+                      to={"/read/" + job.result.lesson.id + (job.result.deeper ? "#deeper" : "")}
+                      onClick={job.dismiss}
+                    >
+                      Ready · {job.result.lesson.title} <ArrowRight />
+                    </Link>
+                  ) : (
+                    job.alert
+                  )}
+                  <button type="button" onClick={job.dismiss} aria-label="Dismiss notification">
+                    ×
+                  </button>
+                </>
+              )}
+            </aside>
+          )}
+          {content(state)}
+        </ResearchContext.Provider>
         <footer>
           <Link to="/world">
             <NotebookPen /> Your world

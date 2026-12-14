@@ -4,11 +4,21 @@ import type { Lesson, Shelf } from "../../shared/reading";
 import { Preview } from "./Illustration";
 import { Recall } from "./Recall";
 import type { Update } from "./useShelf";
-export function Trails({ lessons, state: s, trailNames }: { lessons: Lesson[]; state: Shelf; trailNames: string[] }) {
+export function Trails({
+  lessons,
+  state: s,
+  trailNames,
+  samples,
+}: {
+  samples: boolean;
+  lessons: Lesson[];
+  state: Shelf;
+  trailNames: string[];
+}) {
   return (
     <main className="measure">
-      <div className="eyebrow">The collection</div>
-      <h1>Learning trails</h1>
+      <div className="eyebrow">{samples ? "Illustrated collection" : "Your library"}</div>
+      <h1>{samples ? "Sample lessons" : "Learning trails"}</h1>
       <p>
         Follow a subject, or{" "}
         <Link className="under" to="/ask">
@@ -16,6 +26,26 @@ export function Trails({ lessons, state: s, trailNames }: { lessons: Lesson[]; s
         </Link>
         .
       </p>
+      {!samples && (
+        <section>
+          <h2>Recent lessons</h2>
+          {lessons.length ? (
+            lessons.slice(0, 5).map((l) => (
+              <Link key={l.id} className="recent-row" to={"/read/" + l.id}>
+                <span>
+                  {l.title}
+                  <small>
+                    {l.trail} · {l.date}
+                  </small>
+                </span>
+                <ArrowRight />
+              </Link>
+            ))
+          ) : (
+            <p>Your lessons will appear here automatically. You can bookmark favorites in Saved.</p>
+          )}
+        </section>
+      )}
       {trailNames.map((trail) => {
         const items = lessons.filter((l) => l.trail === trail);
         const count = items.filter((l) => s.history[l.id]).length;
@@ -37,6 +67,11 @@ export function Trails({ lessons, state: s, trailNames }: { lessons: Lesson[]; s
           </section>
         );
       })}
+      {!samples && (
+        <Link className="under" to="/collection">
+          Browse sample lessons
+        </Link>
+      )}
     </main>
   );
 }

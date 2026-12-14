@@ -15,6 +15,8 @@ export type ReaderUsage = {
   held: number;
   limit: number;
   maximum: number;
+  neurons?: number;
+  neuronLimit?: number;
   paused: boolean;
   research: number;
   researchLimit: number;

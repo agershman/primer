@@ -21,7 +21,7 @@ test("adding a new interest offers a real question immediately without charging 
   await page.getByRole("navigation").getByText("Today").click();
   await expect(page.getByRole("heading", { name: /Ancient navigation/ })).toBeVisible();
   await expect(page.getByText("Read the lesson")).toHaveCount(0);
-  await expect(page.getByText("Illustrated collection", { exact: true })).toBeVisible();
+  await expect(page.getByText("Illustrated collection", { exact: true })).toHaveCount(0);
   expect(calls.byPath("/api/reader/research")).toHaveLength(0);
   await page.getByText("Edit question").click();
   await page.getByLabel("Lesson question").fill("How did sailors find north?");
@@ -29,6 +29,7 @@ test("adding a new interest offers a real question immediately without charging 
   await expect(page.getByRole("heading", { name: result.lesson.title })).toBeVisible();
   expect(calls.byPath("/api/reader/research")).toHaveLength(1);
   expect(calls.byPath("/api/reader/research")[0].body).toEqual({
+    interest: "Ancient navigation",
     question: "How did sailors find north?",
     id: expect.any(String),
     audience: "general",
@@ -76,6 +77,7 @@ test("selecting a note never mixes its text into public research", async ({ page
   expect(calls.byPath("/api/reader/research")[1].body).toEqual({
     id: expect.any(String),
     audience: "general",
+    interest: "Railways",
     question: expect.stringContaining("Railways"),
   });
 });

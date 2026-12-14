@@ -4,7 +4,7 @@ import { fetchWithoutRedirects } from "./fixed-fetch.js";
 // or revision returned by the source. Never accept a URL from a model or note.
 const wiki = "https://en.wikipedia.org";
 const headers = { "User-Agent": "PrimerReader/1.0 (https://github.com/agershman/primer)" };
-export type Evidence = { title: string; url: string; excerpt: string };
+export type Evidence = { publisher?: string; title: string; url: string; excerpt: string };
 type Article = { title?: string; type?: string; extract?: string; revision?: string; lastrevid?: number };
 
 function evidence(data: Article): Evidence | null {
@@ -53,7 +53,15 @@ async function query(params: Record<string, string>) {
 export async function findEvidence(topics: string[]) {
   const docs = await Promise.all(topics.map((t) => reference(t).catch(() => null)));
   const usable = docs.filter((d): d is Evidence => !!d);
-  if (usable.length) return usable;
+  if (usable.length) {
+    const missing = topics.filter((_, i) => !docs[i]);
+    if (!missing.length) return usable;
+    const extra = await query({
+      titles: missing.flatMap((t) => [t, t[0] + t.slice(1).toLowerCase()]).join("|"),
+      redirects: "1",
+    }).catch(() => []);
+    return [...usable, ...extra].filter((page, i, all) => all.findIndex((it) => it.url === page.url) === i).slice(0, 3);
+  }
   // Resolve redirects inside Wikipedia's API, never by following an HTTP
   // redirect. Search only an approved title if exact lookup misses.
   const exact = await query({ titles: topics.join("|"), redirects: "1" }).catch(() => []);

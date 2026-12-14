@@ -97,6 +97,12 @@ export function Usage({ onPaused }: Props) {
             {data.research} of {data.researchLimit} research attempts used today. Manual and scheduled lessons share
             this limit. It resets at 00:00 UTC.
           </p>
+          {data.neuronLimit && (
+            <small>
+              About {data.neurons?.toLocaleString()} of {data.neuronLimit.toLocaleString()} AI neurons allocated today.
+              Lessons, deeper reading, art, narration and imports share this allowance.
+            </small>
+          )}
           {data.held > 0 && (
             <small>Includes ${data.held.toFixed(3)} reserved for requests in progress or missing usage reports.</small>
           )}

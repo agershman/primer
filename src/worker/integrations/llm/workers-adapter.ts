@@ -16,7 +16,11 @@ export class WorkersAdapter implements LLMClient {
   async createMessage(opts: CreateMessageOptions): Promise<NormalizedMessageResponse> {
     return this.complete(opts, "text");
   }
-  private async complete(opts: CreateMessageOptions, format: "text" | "json"): Promise<NormalizedMessageResponse> {
+  private async complete(
+    opts: CreateMessageOptions,
+    format: "text" | "json",
+    responseSchema?: Record<string, unknown>,
+  ): Promise<NormalizedMessageResponse> {
     if (opts.serverTools?.length) throw new Error("Hosted tools unavailable for this model");
     const messages = opts.messages.map((m) => ({
       role: m.role,
@@ -30,7 +34,11 @@ export class WorkersAdapter implements LLMClient {
       max_tokens: Math.min(opts.maxTokens ?? opts.spec.maxTokens ?? 1800, 4096),
       temperature: opts.spec.temperature ?? 0.2,
       // A prompt alone can yield unescaped newlines or missing commas in lesson text.
-      ...(format === "json" ? { response_format: { type: "json_object" } } : {}),
+      ...(responseSchema
+        ? { response_format: { type: "json_schema", json_schema: responseSchema } }
+        : format === "json"
+          ? { response_format: { type: "json_object" } }
+          : {}),
     };
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -84,6 +92,7 @@ export class WorkersAdapter implements LLMClient {
         messages: [{ role: "user", content: opts.user }],
       },
       "json",
+      opts.responseSchema,
     );
     const first = content[0];
     if (first?.type !== "text") throw new Error("Expected JSON");

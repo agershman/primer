@@ -2,7 +2,11 @@ import type { ReaderUsage } from "../../shared/reader-sources.js";
 import type { Env } from "../types.js";
 import { genId } from "./queries.js";
 
-export const readerMonthlyMaximum = 5;
+export const readerMonthlyMaximum = 20;
+// Conservative daily estimate at $0.011 per thousand neurons. Count held
+// requests, narration and imports alongside writing and artwork.
+export const dailyNeuronLimit = 9000;
+const neuronMicros = 11;
 export const dailyResearchLimit = 10;
 const dailyNarrations = 10;
 const micros = 1_000_000;
@@ -10,7 +14,9 @@ const micros = 1_000_000;
 type ReaderOperation =
   | "reader_topics"
   | "reader_write"
+  | "reader_prose"
   | "reader_check"
+  | "reader_plate"
   | "reader_image"
   | "reader_transcription"
   | "reader_document";
@@ -26,18 +32,30 @@ export async function readerUsage(db: D1Database, userId: string, canManage: boo
       COALESCE(SUM(estimated_cost_usd),0) AS estimated,
       COALESCE(SUM(CASE WHEN reader_hold=1 THEN estimated_cost_usd ELSE 0 END),0) AS held,
       (SELECT COUNT(*) FROM reading_requests WHERE user_id=?1 AND day=date('now')) AS research,
+      COALESCE(SUM(CASE WHEN e.created_at >= date('now') AND e.operation LIKE 'reader_%'
+        THEN ROUND(e.estimated_cost_usd*1000000) ELSE 0 END),0) AS daily,
       COUNT(CASE WHEN operation='reader_audio' AND e.created_at >= date('now') THEN 1 END) AS narrations
     FROM user_settings s LEFT JOIN usage_events e ON e.user_id=s.user_id
       AND e.created_at >= datetime('now','start of month')
     WHERE s.user_id=?1 GROUP BY s.user_id`)
     .bind(userId, readerMonthlyMaximum)
-    .first<{ paused: number; budget: number; estimated: number; held: number; research: number; narrations: number }>();
+    .first<{
+      paused: number;
+      budget: number;
+      daily: number;
+      estimated: number;
+      held: number;
+      research: number;
+      narrations: number;
+    }>();
   if (!row) throw Error("Missing reader budget");
   return {
     canManage,
     paused: !!row.paused,
     limit: row.budget,
     maximum: readerMonthlyMaximum,
+    neurons: Math.ceil(row.daily / neuronMicros),
+    neuronLimit: dailyNeuronLimit,
     estimated: row.estimated,
     held: row.held,
     research: row.research,
@@ -81,6 +99,8 @@ export async function reserveReaderCall(env: Env, userId: string, charge: Charge
         AND ?9 + (SELECT COALESCE(SUM(ROUND(estimated_cost_usd*1000000)),0)
           FROM usage_events WHERE user_id=s.user_id AND created_at>=datetime('now','start of month'))
           <= ROUND(MIN(s.budget_cap_monthly, ?11)*1000000)
+        AND ?9 + (SELECT COALESCE(SUM(ROUND(estimated_cost_usd*1000000)),0)
+          FROM usage_events WHERE user_id=s.user_id AND operation LIKE 'reader_%' AND created_at>=date('now')) <= ?13
         AND (?3 <> 'reader_audio' OR (SELECT COUNT(*) FROM usage_events
           WHERE user_id=s.user_id AND operation='reader_audio' AND created_at>=date('now')) < ?12)`)
     .bind(
@@ -96,6 +116,7 @@ export async function reserveReaderCall(env: Env, userId: string, charge: Charge
       voice ? 0 : 1,
       readerMonthlyMaximum,
       dailyNarrations,
+      dailyNeuronLimit * neuronMicros,
     )
     .run();
   if (result.meta.changes !== 1) return null;

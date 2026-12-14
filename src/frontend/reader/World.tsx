@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Shelf } from "../../shared/reading";
 import { Art } from "./Illustration";
+import { Install } from "./Install";
 import { Morning, type MorningOptions } from "./Morning";
 import { levels, profiles } from "./preferences";
 import { Usage } from "./Usage";
@@ -46,6 +47,7 @@ export function World({
       <div className="eyebrow">Your reading life</div>
       <h1>Your world</h1>
       <p>Choose what you’d like to learn and how you like to read.</p>
+      <Install />
       {canResearch && canManageSources && (
         <a href="#ai-usage" className="under">
           AI usage and controls
@@ -129,14 +131,43 @@ export function World({
       )}
       <section>
         <h2>Reading preferences</h2>
-        <p>Choose a starting point. You can change depth on any lesson.</p>
-        <div className="choice">
-          {levels.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={s.level === id} onClick={() => update({ level: id })}>
-              {label}
-            </button>
-          ))}
-        </div>
+        {s.audience !== "young" && (
+          <>
+            <p>How well do you know each subject? Leave it on Automatic to adapt as you review lessons.</p>
+            {s.interests.map((topic) => (
+              <label className="familiarity" key={topic}>
+                {topic}
+                <select
+                  value={s.familiarity?.find((f) => f.topic === topic)?.level ?? ""}
+                  onChange={(e) => {
+                    const level = e.currentTarget.value;
+                    const keep = (s.familiarity ?? []).filter((f) => f.topic !== topic);
+                    if (level === "new" || level === "familiar" || level === "experienced") keep.push({ topic, level });
+                    update({ familiarity: keep.slice(-100) });
+                  }}
+                >
+                  <option value="">Automatic</option>
+                  <option value="new">New to this</option>
+                  <option value="familiar">I know the basics</option>
+                  <option value="experienced">Experienced</option>
+                </select>
+              </label>
+            ))}
+          </>
+        )}
+        {s.audience === "young" && (
+          <>
+            {" "}
+            <p>Starting level for the illustrated collection</p>
+            <div className="choice">
+              {levels.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={s.level === id} onClick={() => update({ level: id })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <label>
           Audience{" "}
           <select

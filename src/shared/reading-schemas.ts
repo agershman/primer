@@ -15,6 +15,10 @@ export const shelfSchema = z.object({
   saved: z.array(key).max(2000),
   muted: z.array(key).max(2000),
   morning: z.enum(["off", "interests", "daily"]).optional(),
+  familiarity: z
+    .array(z.object({ topic: z.string().trim().min(1).max(100), level: z.enum(["new", "familiar", "experienced"]) }))
+    .max(100)
+    .optional(),
   interests: z.array(z.string().trim().min(1).max(80)).max(50),
   notes: z
     .array(
@@ -62,6 +66,7 @@ export const exploreInput = z
   .object({
     id: z.string().uuid(),
     question: z.string().trim().min(2).max(350),
+    interest: z.string().trim().min(1).max(80).optional(),
     noteId: key.optional(),
     excerpt: z
       .object({
@@ -75,14 +80,20 @@ export const exploreInput = z
   })
   .strict()
   .refine((request) => !(request.noteId && request.excerpt));
+export const diveInput = z.object({ id: z.string().uuid(), lessonId: key }).strict();
+export type DiveInput = z.infer<typeof diveInput>;
+export type ResearchTask = ExploreInput | RunMorningInput | DiveInput;
+export type ResearchStatus = { job?: string; stage?: string; error?: string; lesson?: Lesson };
 export type ExploreInput = z.infer<typeof exploreInput>;
 export const lessonText = z.object({
   title: z.string().min(3).max(100),
   trail: z.string().min(2).max(60),
   intro: z.string().min(15).max(380),
-  simple: z.string().min(20).max(650),
-  body: z.string().min(45).max(3200),
-  deep: z.string().min(25).max(1600),
+  simple: z.string().max(1400).optional().default(""),
+  body: z.string().min(45).max(17200),
+  deep: z.string().max(1600).optional().default(""),
+  diagram: z.array(z.string().min(1).max(95)).min(2).max(5).optional().catch(undefined),
+  followUp: z.string().min(8).max(310).optional().catch(undefined),
   tryIt: z.string().min(10).max(650),
   question: z.string().min(5).max(320),
   answer: z.string().min(8).max(800),
@@ -90,6 +101,9 @@ export const lessonText = z.object({
 export type Lesson = z.infer<typeof lessonText> & {
   id: string;
   art: number;
+  interest?: string;
+  illustrated?: boolean;
+  dive?: { title: string; body: string; sources: { label: string; url: string }[]; diagram?: string[] };
   keywords: string;
   sources: { label: string; url: string }[];
   generated?: boolean;
@@ -103,6 +117,7 @@ export type ReaderData = {
   revision: number;
   lessons: Lesson[];
   canResearch: boolean;
+  activeJob?: string;
   aiPaused?: boolean;
   canManageSources: boolean;
   canConnect?: boolean;

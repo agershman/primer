@@ -10,7 +10,7 @@ export async function mockApi(page: Page, overrides: Replies = {}) {
   const usage = {
     estimated: 0.012,
     limit: 5,
-    maximum: 5,
+    maximum: 20,
     held: 0,
     paused: false,
     research: 2,

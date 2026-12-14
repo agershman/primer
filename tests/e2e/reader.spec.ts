@@ -1,3 +1,4 @@
+import { collection } from "../../src/shared/collection";
 // Public research requires a second, explicit action. Picking a related
 // lesson or importing an OS share must never send personal text for lookup.
 import { expect, test } from "@playwright/test";
@@ -44,6 +45,7 @@ test("an extended absence offers a related lesson and a path back", async ({ pag
   await mockApi(page, {
     "/api/reader": {
       ...fixture,
+      lessons: collection.slice(0, 2).map((l) => ({ ...l, generated: true })),
       state: {
         ...emptyShelf,
         first: false,

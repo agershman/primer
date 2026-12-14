@@ -4,6 +4,8 @@ export interface Env {
   DB: D1Database;
   AI: Ai;
   ENABLE_READER_AI?: string;
+  ENABLE_READER_ART?: string;
+  READER_WORKFLOW?: Workflow<{ userId: string; id: string }>;
   READER_VAULT_KEY?: string;
   ASSETS?: Fetcher;
   ANTHROPIC_API_KEY: string;

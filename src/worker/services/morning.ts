@@ -5,7 +5,7 @@ import { personalOwner, readLessons, readShelf } from "../db/reading.js";
 import type { Env, UserContext } from "../types.js";
 import { loadUserSettingsFromDb } from "../util/load-user-settings.js";
 import { userToday } from "../util/time.js";
-import { ReaderError, researchLesson, researchReady } from "./reading.js";
+import { type Progress, ReaderError, researchLesson, researchReady } from "./reading.js";
 import { dailyPicks, refreshWatches } from "./sources/daily.js";
 
 // The private Worker has one owner. Re-read consent after the source checks.
@@ -23,7 +23,12 @@ export async function morningLesson(env: Env) {
   }
 }
 
-export async function runMorningNow(env: Env, user: UserContext, input: RunMorningInput) {
+export async function runMorningNow(
+  env: Env,
+  user: Pick<UserContext, "userId" | "settings" | "timezone" | "email" | "isAdmin">,
+  input: RunMorningInput,
+  progress?: Progress,
+) {
   if (!user.isAdmin || !researchReady(env)) throw new ReaderError("Lesson creation is unavailable.");
   const usage = await readerUsage(env.DB, user.userId, true);
   if (usage.paused) throw new ReaderError("Cloud AI is paused in Your world.");
@@ -35,7 +40,12 @@ export async function runMorningNow(env: Env, user: UserContext, input: RunMorni
       throw new ReaderError("This profile uses the edited collection.");
     await refreshWatches(env, user, true);
   }
-  const result = await generateMorning(env, { id: user.userId, email: user.email, timezone: user.timezone }, input);
+  const result = await generateMorning(
+    env,
+    { id: user.userId, email: user.email, timezone: user.timezone },
+    input,
+    progress,
+  );
   if (!result)
     throw new ReaderError("No new material yet. Add a public interest or choose a new passage in Your sources.");
   return result;
@@ -45,6 +55,7 @@ async function generateMorning(
   env: Env,
   owner: { id: string; email: string; timezone: string | null },
   manual?: RunMorningInput,
+  progress?: Progress,
 ) {
   const db = env.DB;
   const userId = owner.id;
@@ -54,7 +65,7 @@ async function generateMorning(
   if (!morning || morning === "off" || audience === "young" || (await readerPaused(db, userId))) return;
   const utc = new Date().toISOString().slice(0, 10);
   const day = userToday(owner.timezone);
-  const request = { userId, day, audience, id: manual?.id ?? "morning-" + utc };
+  const request = { progress, userId, day, audience, id: manual?.id ?? "morning-" + utc };
   const lessons = await readLessons(db, userId);
   if (lessons.some((l) => l.id === request.id)) {
     if (manual) throw new ReaderError("Already submitted. Check Trails.");
@@ -83,6 +94,6 @@ async function generateMorning(
     const topic = interests[(index + i) % interests.length];
     const question = topicQuestion(topic, lessons);
     if (lessons.some((l) => l.origin === question)) continue;
-    return researchLesson(env, { ...request, question });
+    return researchLesson(env, { ...request, interest: topic, question });
   }
 }

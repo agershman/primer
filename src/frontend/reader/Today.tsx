@@ -2,7 +2,7 @@ import { ArrowRight, Check, Compass } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Discovery } from "../../shared/reader-sources";
 import { chooseLesson, type Lesson, pickEdition, preferences } from "../../shared/reading";
-import { Art, Preview } from "./Illustration";
+import { Art, LessonArt, Preview } from "./Illustration";
 import { type BuilderProps, LessonBuilder } from "./LessonBuilder";
 import { Listen } from "./Listen";
 import type { Update } from "./useShelf";
@@ -81,7 +81,7 @@ export function Today(props: Props) {
             </div>
           </div>
           <Link className="picture" to={"/read/" + feature.id} aria-label={"Read " + feature.title}>
-            <Art index={feature.art} />
+            <LessonArt lesson={feature} />
           </Link>
           <div className="deck">
             <p>{feature.intro}</p>
@@ -137,24 +137,45 @@ export function Today(props: Props) {
           ))}
         </section>
       )}
-      <div className="pair">
-        {feature && !prominent ? (
-          <Preview lesson={feature} label="Illustrated collection" />
-        ) : (
-          change && <Preview lesson={change} label="A change of subject" />
-        )}
-        {next && feature && prominent ? (
-          <Preview lesson={next} label={"More in " + feature.trail} />
-        ) : (
-          <Link to="/ask" className="teaser">
-            <div>
-              <span className="eyebrow">Ask Primer</span>
-              <h3>What else are you curious about?</h3>
-            </div>
-            <Art index={8} />
+      {state.audience !== "young" ? (
+        <>
+          {alternatives.length > 0 && (
+            <section className="recent">
+              <div className="spread">
+                <h2>Recent lessons</h2>
+                <Link to="/trails" className="under">
+                  All lessons
+                </Link>
+              </div>
+              {alternatives.slice(0, 3).map((l) => (
+                <Preview key={l.id} lesson={l} label={l.trail} />
+              ))}
+            </section>
+          )}
+          <Link to="/ask" className="under">
+            Ask another question <ArrowRight />
           </Link>
-        )}
-      </div>
+        </>
+      ) : (
+        <div className="pair">
+          {feature && !prominent ? (
+            <Preview lesson={feature} label="Illustrated collection" />
+          ) : (
+            change && <Preview lesson={change} label="A change of subject" />
+          )}
+          {next && feature && prominent ? (
+            <Preview lesson={next} label={"More in " + feature.trail} />
+          ) : (
+            <Link to="/ask" className="teaser">
+              <div>
+                <span className="eyebrow">Ask Primer</span>
+                <h3>What else are you curious about?</h3>
+              </div>
+              <Art index={8} />
+            </Link>
+          )}
+        </div>
+      )}
     </main>
   );
 }

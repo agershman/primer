@@ -6,7 +6,6 @@ import { useResearch } from "./useResearch";
 import type { ClearLessons, Update } from "./useShelf";
 
 export type MorningOptions = {
-  open: (lesson: Lesson) => void;
   lessons: Lesson[];
   clear: ClearLessons;
   busy: boolean;
@@ -18,7 +17,6 @@ export type MorningOptions = {
 export function Morning({
   state,
   update,
-  open,
   lessons,
   clear,
   busy,
@@ -28,7 +26,7 @@ export function Morning({
   refreshDaily,
   onRun,
 }: MorningOptions & { state: Shelf; update: Update; canResearch: boolean; onRun: () => void }) {
-  const run = useResearch(open);
+  const run = useResearch();
   const [include, setInclude] = useState<boolean>();
   const [message, setMessage] = useState("");
   const withSources = dailyCount > 0 && (include ?? (state.morning === "daily" || !state.interests.length));
@@ -55,7 +53,7 @@ export function Morning({
             </select>
           </label>
           <small>
-            Daily runs start at 10:00 UTC. Cloudflare AI uses public interests to look up Wikipedia articles. With daily
+            Daily runs start at 10:00 UTC. Cloudflare AI uses public interests to look up public sources. With daily
             sources, it can use a new excerpt instead. That copy stays with the lesson and skips web search. Private
             notes are excluded.
           </small>

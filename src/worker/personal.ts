@@ -1,3 +1,5 @@
+export { ReadingWorkflow } from "./reading-workflow.js";
+
 // One protected hostname covers the API, HTML, images, scripts and share target.
 // The Worker rechecks the signed identity even if a second route is added later.
 import { Hono } from "hono";

@@ -44,7 +44,15 @@ export function Listen({ lesson: l, level }: { lesson: Lesson; level: Shelf["lev
         return;
       }
       const speech = new SpeechSynthesisUtterance(
-        [l.title, l.intro, level === "simple" ? l.simple : l.body, level === "deep" ? l.deep : "", l.tryIt].join(". "),
+        [
+          l.title,
+          l.intro,
+          level === "simple" ? l.simple : l.body,
+          level === "deep" ? (l.dive?.body ?? l.deep) : "",
+          l.tryIt,
+        ]
+          .join(". ")
+          .replace(/\[\d+\]|##/g, ""),
       );
       speech.onend = end;
       speech.onerror = fail;

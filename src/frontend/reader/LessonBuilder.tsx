@@ -11,7 +11,6 @@ export type BuilderProps = {
   choices: Focus[];
   state: Shelf;
   lessons: Lesson[];
-  open: (lesson: Lesson) => void;
   canResearch: boolean;
   paused: boolean;
   canSchedule: boolean;
@@ -36,13 +35,12 @@ function Builder({
   choices,
   state,
   lessons,
-  open,
   canResearch,
   paused,
   saving,
   canSchedule,
 }: BuilderProps & { focus: Focus; select: (id: string) => void }) {
-  const { busy, error, research, setError } = useResearch(open);
+  const { busy, error, research, setError } = useResearch();
   const [preview, setPreview] = useState<Excerpt[]>();
   const [index, setIndex] = useState(0);
   const [checking, setChecking] = useState(false);
@@ -116,7 +114,11 @@ function Builder({
             </p>
           </>
         ) : custom === undefined ? (
-          <h2>{question}</h2>
+          <h2>
+            {focus.kind === "interest" && custom === undefined
+              ? "What’s worth discovering about " + focus.label + "?"
+              : question}
+          </h2>
         ) : (
           <textarea
             aria-label="Lesson question"
@@ -211,7 +213,7 @@ function Builder({
             <>
               <small>
                 {focus.kind === "interest"
-                  ? "Public topics only. Cloudflare AI reads this question and checks Wikipedia sources."
+                  ? "Public topics only. Primer checks public references and research. Keep personal details out of your question."
                   : "Cloudflare AI uses only this passage and question. No web search. A copy stays with the lesson."}
               </small>
               <button
@@ -219,7 +221,13 @@ function Builder({
                 type="button"
                 disabled={locked || saving || question.trim().length < 2}
                 onClick={() =>
-                  research({ question: question.trim(), audience: state.audience, noteId: note?.id, excerpt })
+                  research({
+                    interest: focus.kind === "interest" ? focus.label : undefined,
+                    question: question.trim(),
+                    audience: state.audience,
+                    noteId: note?.id,
+                    excerpt,
+                  })
                 }
               >
                 {busy ? "Reading and checking sources…" : "Create lesson"} {!busy && <ArrowRight />}

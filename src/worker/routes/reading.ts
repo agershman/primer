@@ -3,6 +3,7 @@ import { stream } from "hono/streaming";
 import { collection } from "../../shared/collection.js";
 import {
   clearLessonsInput,
+  diveInput,
   exploreInput,
   type Lesson,
   runMorningInput,
@@ -11,8 +12,10 @@ import {
 import { parseBody } from "../../shared/schemas.js";
 import { createNotification, transitionNotification } from "../db/notifications-queries.js";
 import { readerPaused, reserveReaderCall } from "../db/reader-budget.js";
+import { activeJob, jobStatus } from "../db/reader-jobs.js";
 import { clearGeneratedLessons, readLesson, readLessons, readShelf, saveShelf } from "../db/reading.js";
 import { requireAdmin } from "../middleware/require-admin.js";
+import { deepen, enqueue } from "../services/editorial/jobs.js";
 import { runMorningNow } from "../services/morning.js";
 import { listSources } from "../services/reader-sources.js";
 import { ReaderError, researchLesson, researchReady } from "../services/reading.js";
@@ -35,7 +38,9 @@ readingRoutes.get("/reader", async (c) => {
   return c.json({
     ...shelf,
     ...(await sourceUpdates(c.env, user, shelf.state.audience === "young")),
-    lessons,
+    lessons: shelf.state.audience === "young" ? [] : lessons,
+    activeJob:
+      c.env.READER_WORKFLOW && shelf.state.audience !== "young" ? await activeJob(c.env.DB, user.userId) : undefined,
     canResearch: researchReady(c.env),
     aiPaused: await readerPaused(c.env.DB, user.userId),
     canManageSources: user.isAdmin,
@@ -74,7 +79,7 @@ readingRoutes.post("/reader/research", async (c) => {
   if (!req.ok) return c.json(req.error, 400);
   const { DB: db } = c.env;
   const user = c.get("user");
-  const { id, question, audience, noteId, excerpt } = req.data;
+  const { id, question, audience, noteId, excerpt, interest } = req.data;
   const stored = await readShelf(db, user.userId);
   if (stored.state.audience === "young" || audience === "young")
     return c.json({ error: "This profile uses the edited collection." }, 403);
@@ -83,17 +88,51 @@ readingRoutes.post("/reader/research", async (c) => {
   const passage = note?.text ?? excerpt?.text;
   if (noteId && (!passage || passage.length < 80))
     return c.json({ error: "A saved passage of at least 80 characters is required." }, 400);
-  return sendLesson(c, () =>
-    researchLesson(c.env, {
-      userId: user.userId,
-      id,
-      question,
-      audience,
-      day: userToday(user.timezone),
-      passage,
-      source: excerpt?.url ? { label: excerpt.title, url: excerpt.url } : note?.source,
-    }),
-  );
+  const task = {
+    userId: user.userId,
+    id,
+    question,
+    audience,
+    day: userToday(user.timezone),
+    passage,
+    interest: !passage && interest && stored.state.interests.includes(interest) ? interest : undefined,
+    source: excerpt?.url ? { label: excerpt.title, url: excerpt.url } : note?.source,
+  };
+  if (c.env.READER_WORKFLOW && user.isAdmin) return c.json(await enqueue(c.env, user.userId, task), 202);
+  return sendLesson(c, () => researchLesson(c.env, task));
+});
+readingRoutes.post("/reader/deeper", async (c) => {
+  const req = await parseBody(c.req.raw, diveInput);
+  if (!req.ok) return c.json(req.error, 400);
+  const user = c.get("user");
+  const db = c.env.DB;
+  if ((await readShelf(db, user.userId)).state.audience === "young")
+    return c.json({ error: "This profile uses the edited collection." }, 403);
+  const target = await readLesson(db, user.userId, req.data.lessonId);
+  if (!target) return c.json({ error: "Lesson unavailable." }, 404);
+  if (target.dive) return c.json({ lesson: target });
+  if (c.env.READER_WORKFLOW && user.isAdmin) return c.json(await enqueue(c.env, user.userId, req.data), 202);
+  return sendLesson(c, () => deepen(c.env, user.userId, req.data.id, target, userToday(user.timezone)));
+});
+readingRoutes.get("/reader/jobs/:id", async (c) => {
+  const user = c.get("user");
+  if ((await readShelf(c.env.DB, user.userId)).state.audience === "young")
+    return c.json({ error: "This profile uses the edited collection." }, 403);
+  return c.json(await jobStatus(c.env.DB, user.userId, c.req.param("id")));
+});
+readingRoutes.get("/reader/art/:id", async (c) => {
+  const user = c.get("user");
+  const row = await c.env.DB.prepare("SELECT image FROM reader_plates WHERE user_id=? AND id=?")
+    .bind(user.userId, c.req.param("id"))
+    .first<ArrayBuffer | number[]>("image");
+  if (!row) return c.notFound();
+  return new Response(Array.isArray(row) ? new Uint8Array(row) : row, {
+    headers: {
+      "content-type": "image/jpeg",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
 });
 readingRoutes.post("/reader/morning", requireAdmin, async (c) => {
   const req = await parseBody(c.req.raw, runMorningInput);
@@ -101,6 +140,7 @@ readingRoutes.post("/reader/morning", requireAdmin, async (c) => {
   const user = c.get("user");
   if ((await readShelf(c.env.DB, user.userId)).state.audience === "young")
     return c.json({ error: "This profile uses the edited collection." }, 403);
+  if (c.env.READER_WORKFLOW) return c.json(await enqueue(c.env, user.userId, req.data), 202);
   return sendLesson(c, () => runMorningNow(c.env, user, req.data));
 });
 readingRoutes.post("/reader/lessons/clear", requireAdmin, async (c) => {
@@ -169,11 +209,12 @@ readingRoutes.get("/reader/audio/:id", async (c) => {
     lesson.title,
     lesson.intro,
     mode === "simple" ? lesson.simple : lesson.body,
-    mode === "deep" ? lesson.deep : "",
+    mode === "deep" ? (lesson.dive?.body ?? lesson.deep) : "",
     lesson.tryIt,
   ]
     .filter(Boolean)
-    .join(". ");
+    .join(". ")
+    .replace(/\[\d+\]|##/g, "");
   const model = resolveTtsModel(user, "aura-asteria");
   const admitted = await reserveReaderCall(c.env, user.userId, {
     operation: "reader_audio",

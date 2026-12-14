@@ -19,6 +19,12 @@ The private Worker mounts the reader and health endpoints directly. `src/worker/
 | Compatibility API only | `src/worker/services/briefing-generator.ts` controls order and final state. Edit the stage in its sibling directory | `tests/integration/briefing-roundtrip.test.ts` and stage-specific contracts |
 | Deploy or change identity | `src/worker/personal.ts` and [private Worker](dev-docs/personal.md), or [separate Pages and API](dev-docs/deploying.md) | Auth tests, signed-out asset check, intended account and hostname |
 
+## Reader editions
+
+- Keep `src/worker/services/editorial/` focused on planning, evidence, illustrations and workflow dispatch. Additive storage changes belong in numbered migrations. See [background recovery](dev-docs/architecture.md#background-work-and-recovery).
+- Exercise `tests/integration/editions.test.ts` and `tests/e2e/editions.spec.ts` for changes to lesson delivery, history, personalized depth or installation. Verify a real public subject in isolation after changing provider formats. Never commit live captures.
+- A failed source check must stop publication. Never reuse public discovery for a selected passage or send that passage to the illustration model. Reserve costs independently before each model call.
+
 ## Before finishing
 
 - Run `bun run verify` from the root. Run `bun run test:e2e` for a UI or route change. The browser tests stub the API. Use `bun run db:reader` and `bun run dev:reader` to exercise real local D1.

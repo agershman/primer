@@ -14,8 +14,8 @@ test("pause cloud AI from a phone, edit the budget, and explicitly resume", asyn
   await pause.click();
   await expect(page.getByText("Cloud AI paused.", { exact: true })).toBeVisible();
   const limit = page.getByLabel("Monthly limit in US dollars");
-  await expect(limit).toHaveAttribute("max", "5");
-  await limit.fill("6");
+  await expect(limit).toHaveAttribute("max", "20");
+  await limit.fill("21");
   await page.getByText("Save limit").click();
   expect(calls.byPath("/api/reader/usage").filter((c) => c.method === "PATCH")).toHaveLength(1);
   await limit.fill("2.50");

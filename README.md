@@ -1,6 +1,6 @@
 # Primer
 
-Primer turns a question, a passage or a publication excerpt into a short lesson you can revisit. Start with the illustrated collection, choose a reading depth and try the question at the end. Follow an interest for tomorrow or let Primer pick something unexpected.
+Primer turns a public interest, question or selected passage into an illustrated reading edition. Read a sourced article, request a deeper companion, or practice recall. Find personal lessons by interest in Trails. The example collection lives at `/collection`.
 
 ## Try it locally
 
@@ -20,12 +20,12 @@ Open [localhost:5180](http://localhost:5180). The local Worker uses a test ident
 | --- | --- | --- |
 | Today and Ask | Create a checked lesson from an interest or passage, or read a collection pick | `/` and `/ask` |
 | Trails, Review and Saved | Explore a subject, practice recall and keep a reading list | `/trails`, `/review`, `/saved` |
-| Your world | Choose interests, reading depth and audience. Pause cloud AI, review narration counts and lower the $5 monthly estimate limit | `/world` |
+| Your world | Choose interests, familiarity and audience. Pause cloud AI, review narration counts and lower the $20 monthly estimate limit | `/world` |
 | Your sources | Paste a link, import a file, follow a publication or connect an account | `/sources` and [reading guide](dev-docs/usage.md) |
 
-Today suggests questions locally. **Create lesson** requests a new lesson. **Your world → Morning lesson** is off by default. On the personal Worker, optionally allow one attempt at 10:00 UTC from public interests or include new excerpts from daily sources. Connecting an account or selecting a daily check alone never authorizes inference. **Generate now** runs once with the same limits. Clear selected results under **Generated lessons** without changing sources, preferences or usage.
+Today suggests a subject locally. A persistent status indicator follows manual research across pages. **Create lesson** requests a new lesson. **Your world → Morning lesson** is off by default. On the personal Worker, optionally allow one attempt at 10:00 UTC from public interests or include new excerpts from daily sources. Connecting an account or selecting a daily check alone never authorizes inference. **Generate now** runs once with the same limits. Clear selected results under **Generated lessons** without changing sources, preferences or usage.
 
-A private note can influence the daily selection through local word matching. Choose **Read link & find updates** to inspect a public page. Review a passage, save it and choose **Ask about this passage**. A generated lesson retains a copy of that passage. Public research sends a question to Cloudflare AI and looks up suggested article titles on English Wikipedia. A second model call checks the draft against the retrieved text. This can still miss mistakes. Inspect **How do we know?** for the evidence.
+A private note can influence the daily selection through local word matching. Choose **Read link & find updates** to inspect a public page. Review a passage, save it and choose **Ask about this passage**. A generated lesson retains a copy of that passage. Public research sends a question to Cloudflare AI and looks up approved titles on English Wikipedia. Scientific questions can also use PubMed abstracts from Europe PMC. A separate model call checks the draft against the retrieved text. This can still miss mistakes. Inspect **How do we know?** for the evidence.
 
 There is one reader. Existing bookmarks such as `/work` and `/admin/sources` open Your sources. The publication list starts empty. See [provider credentials](src/frontend/help/credentials/overview.md) for integration permissions. For the current reader, start with [Add source](dev-docs/usage.md#bring-your-own-material). **Keep me up to date** lets the owner choose up to eight publications or accounts for a daily check. These checks use no AI.
 

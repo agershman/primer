@@ -7,7 +7,7 @@ import { readerMonthlyMaximum } from "../../src/worker/db/reader-budget";
 it("keeps the private deployment's new-user default aligned with the reader ceiling", async () => {
   const template = await readFile("wrangler.personal.example.toml", "utf8");
   expect(template).toContain('BUDGET_CAP_MONTHLY = "' + readerMonthlyMaximum + '"');
-  expect(readerMonthlyMaximum).toBe(5);
+  expect(readerMonthlyMaximum).toBe(20);
 });
 it("routes every reader inference stage through the reservation ledger", async () => {
   for (const [file, dispatch] of [

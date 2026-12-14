@@ -7,7 +7,7 @@ test("preferences, reading level and cost controls are part of Your world", asyn
   await page.getByLabel("Your world").click();
   await page.getByLabel("New interest").fill("Birdwatching");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("Birdwatching")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Birdwatching" })).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Monthly limit in US dollars").fill("3.50");
   await page.getByText("Save limit").click();
   await expect(page.getByText("Monthly limit saved.")).toBeVisible();

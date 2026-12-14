@@ -38,6 +38,15 @@ const stored = {
   notes: [{ id: "excerpt", added: "2026-03-01", until: null, purpose: "reference", text: collection[0].body }],
 };
 const inputs = () => ({ id: crypto.randomUUID(), question: "How does shutter speed work?", audience: "general" });
+// Simulate a full article from the writer, independently of the sample
+// collection's short-form body. Provider prose is never checked into git.
+const article = {
+  ...collection[0],
+  body: collection
+    .slice(0, 7)
+    .map((l) => l.body + " [1]")
+    .join("\n\n"),
+};
 const approved = { supported: true, relevant: true, safe: true, sources: [1] };
 function answers(...responses: unknown[]) {
   for (const response of responses)
@@ -93,7 +102,7 @@ it("isolates user notes and rejects stale and invalid changes", async () => {
   expect((await request("", undefined, "other@example.com")).data.state).toEqual(emptyShelf);
 });
 it("stores a checked public lesson with a real revision link and charges a request only once", async () => {
-  answers({ topics: ["Shutter speed"], appropriate: true }, collection[0], approved);
+  answers({ topics: ["Shutter speed"], appropriate: true }, article, approved);
   const q = inputs();
   const res = await request<{ lesson?: ReaderData["lessons"][number] }>("/research", q);
   expect(res.data.lesson?.sources).toEqual([
@@ -124,7 +133,7 @@ it.each([
   { ...approved, supported: false },
   { ...approved, sources: [2] },
 ])("discards drafts when evidence or relevance fails %o", async (verdict) => {
-  answers({ topics: ["Shutter speed"], appropriate: true }, collection[0], verdict);
+  answers({ topics: ["Shutter speed"], appropriate: true }, article, verdict);
   const res = await request<{ error: string }>("/research", inputs());
   expect(res.data.error).toContain("source check");
   expect((await request()).data.lessons).toHaveLength(0);
@@ -329,7 +338,7 @@ it("creates at most one morning lesson per UTC day, without sending saved notes 
     notes: [{ ...stored.notes[0], purpose: "context", text: "Private content that must not leave" }],
   };
   await request("/state", { revision: 0, state });
-  answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+  answers({ appropriate: true, topics: ["Shutter speed"] }, article, approved);
   await Promise.all([morning(), morning()]);
   await morning();
   expect(run).toHaveBeenCalledTimes(3);
@@ -350,7 +359,7 @@ it("creates at most one morning lesson per UTC day, without sending saved notes 
 });
 it("does not retry a rejected morning lesson or silently publish an unrelated one", async () => {
   await request("/state", { revision: 0, state: { ...emptyShelf, morning: "interests", interests: ["Photography"] } });
-  answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], { ...approved, supported: false });
+  answers({ appropriate: true, topics: ["Shutter speed"] }, article, { ...approved, supported: false });
   await morning();
   await morning();
   expect(run).toHaveBeenCalledTimes(3);
@@ -368,7 +377,7 @@ it("keeps valid public titles and resolves them through a second Wikipedia endpo
   vi.stubGlobal("fetch", fetches);
   answers(
     { appropriate: true, topics: ["https://invalid.example/path", "Shutter_speed", "Shutter speed", "a@b.com", null] },
-    collection[0],
+    article,
     approved,
   );
   const { data } = await request<{ lesson: ReaderData["lessons"][number] }>("/research", inputs());
@@ -405,7 +414,7 @@ it("runs the morning selector twice on demand with scheduling off, leaving the c
   expect((await request("/morning", { ...now, question: "extra" })).status).toBe(400);
   const origins: string[] = [];
   for (const id of [now.id, crypto.randomUUID()]) {
-    answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+    answers({ appropriate: true, topics: ["Shutter speed"] }, article, approved);
     const result = await request<{ lesson: ReaderData["lessons"][number] }>("/morning", { ...now, id });
     expect(result.data.lesson.id).toBe(id);
     expect(result.data.lesson.origin).toContain("Photography");
@@ -501,7 +510,7 @@ it("clears only confirmed generated IDs, keeping settings, notes, other lessons 
 it("clears a lesson created before any shelf write without touching another reader’s lesson", async () => {
   const input = inputs();
   for (const email of [owner, "other@example.com"]) {
-    answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+    answers({ appropriate: true, topics: ["Shutter speed"] }, article, approved);
     await request("/research", input, email);
   }
   const reply = await request("/lessons/clear", { ids: [input.id], revision: 0 });
@@ -531,7 +540,9 @@ it("runs the public Running question with the real Workers Request constructor",
       title: "Inside a running stride",
       trail: "Running",
       intro: "Watch what happens between steps.",
-      body: "A runner can have both feet off the ground at once.\n\nA walker usually keeps one foot on the ground.",
+      body: "A runner can have both feet off the ground at once.\n\nA walker usually keeps one foot on the ground. [1]\n\n".repeat(
+        15,
+      ),
       simple: "Look at which feet touch the ground.",
       deep: "There can be a gap between one foot lifting and the other landing.",
       tryIt: "Imagine pausing a video between steps.",
@@ -550,7 +561,7 @@ it("runs the public Running question with the real Workers Request constructor",
   ]);
   expect(run).toHaveBeenCalledTimes(3);
   for (const [, input] of run.mock.calls) {
-    expect(input.response_format).toEqual({ type: "json_object" });
+    expect(input.response_format).toMatchObject({ type: "json_schema", json_schema: { type: "object" } });
   }
   expect(data.lesson.body).toContain("\n\n");
 });
@@ -575,7 +586,7 @@ it("rejects a redirected summary and resolves the title inside Wikipedia without
       query: { pages: [{ title: "Shutter speed", lastrevid: 555, extract: collection[0].body }] },
     });
   });
-  answers({ appropriate: true, topics: ["Shutter speed"] }, collection[0], approved);
+  answers({ appropriate: true, topics: ["Shutter speed"] }, article, approved);
   const result = await request<{ lesson: ReaderData["lessons"][number] }>("/research", inputs());
   expect(contacted).toEqual(["en.wikipedia.org", "en.wikipedia.org"]);
   expect(result.data.lesson.sources[0].url).toContain("oldid=555");

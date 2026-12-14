@@ -4,13 +4,13 @@
 
 Try “How do I photograph birds in flight?” Primer first looks for a related lesson in your collection. Choose it to read immediately. **Surprise me** offers a different starting point. **Trails** groups related lessons so you can continue a subject over several days.
 
-If research is available, **Research this question** sends your question to Cloudflare AI. Suggested article titles go to English Wikipedia. Use this option for public topics only. For private material, start with **Bring a source**.
+If research is available, **Research this question** sends your question to Cloudflare AI. Approved public topics go to English Wikipedia and scientific search terms may go to Europe PMC. Use this option for public topics only. For private material, start with **Bring a source**.
 
 ## When does a lesson appear?
 
 Open **Today** after choosing interests in **Your world** or adding a source. **Learn from** lists your interests, active notes and enabled sources. The suggestions and the illustrated collection are available without an AI request.
 
-- Pick a public interest to see a proposed question. Edit it or choose **Create lesson**. Public research uses Cloudflare AI and English Wikipedia.
+- Pick a public interest to see a proposed question. Edit it or choose **Create lesson**. Primer chooses a focused angle and checks the article against the supporting sources.
 - Pick a source and choose **See excerpts now** for an on-demand preview. Select a passage of at least 80 characters and choose **Create lesson**. Cloudflare AI checks the draft against that passage alone. A copy stays in the lesson even after you disconnect the source.
 - For a note, choose **Guide my edition** or **Explore later** to put it on Today. Short notes can help match a collection item. Private notes never start a web lookup.
 
@@ -71,14 +71,22 @@ Open **How do we know?** to inspect the passage, original link when available, o
 
 ## Make it yours
 
-In **Your world**, choose interests and a starting depth. You can change the depth inside a lesson. The optional **Young reader** preference starts with simpler text and limits reading to the edited collection. It shares the same account and anyone with access can change it.
+Open **Your world** to choose an audience and a starting familiarity for each interest. **Automatic** uses your recall ratings. Audience guides vocabulary. The optional **Young reader** preference starts with simpler text and limits reading to the edited collection. It shares the same account and anyone with access can change it.
 
 Bookmark a lesson to find it in **Saved**. At the end, try the recall question before revealing the answer. Choose **Try tomorrow** or **I remembered**. **Review** shows what’s due. **Your world** includes your review progress and, when research is available, the monthly usage estimate.
+
+## Find your articles and go deeper
+
+You can move around during research. Use the progress message to open a finished article or check **Today → Recent lessons** and **Trails**. **Saved** holds favorites you bookmark. **Browse sample lessons** opens the separate illustrated collection.
+
+Choose **Go deeper** on a generated article to request a companion using another research attempt. It stays with the original article. Reopening it uses no AI. **In simpler terms** opens a shorter explanation. You can also follow a related question or practice recall. A short passage may offer too little evidence for a deeper article.
+
+In your phone browser open **Your world → Install Primer**. If prompted, confirm installation. You can also use your browser’s Add to Home Screen command. The app requires a connection and sign-in.
 
 ## Pause cloud AI or lower the monthly limit
 
 Open **Your world → AI usage and controls**. **Pause cloud AI** blocks new research, cloud narration and server file conversions across devices for this reader. An accepted call can finish. **Resume cloud AI** restores access with the same limits. Saving a new amount never resumes a paused reader. The existing collection, notes, saved lessons, reviews and model-free daily source checks still work. The browser can use its own speech service for dictation or playback.
 
-The owner can set a monthly limit between $0 and $5. Primer counts estimated costs before any free allowance. The display includes funds reserved for active requests and requests whose final usage was unavailable. These are internal estimates, so they can differ from your invoice. If there is too little left for the next call, Primer stops before sending it.
+The owner can set a monthly limit between $0 and $20. Primer counts estimated costs before any free allowance. The display includes funds reserved for active requests and requests whose final usage was unavailable. These are internal estimates, so they can differ from your invoice. If there is too little left for the next call, Primer stops before sending it.
 
-Each UTC day allows up to ten research attempts, ten server file conversions and ten cloud narration starts. A failed or interrupted attempt can still count. The daily counters reset at midnight UTC. The monthly estimate starts over on the first day of the month at midnight UTC.
+Primer limits combined daily AI use to about 9,000 estimated neurons. This can stop new work before any monthly or request limit is reached. Each UTC day allows up to ten research attempts, ten server file conversions and ten cloud narration starts. A failed or interrupted attempt can still count. The daily counters reset at midnight UTC. The monthly estimate starts over on the first day of the month at midnight UTC.

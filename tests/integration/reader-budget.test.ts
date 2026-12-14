@@ -70,8 +70,8 @@ afterEach(() => {
 });
 
 it("caps inherited settings and rejects an over-limit, partial-cent or unauthorized update", async () => {
-  expect(await usage()).toMatchObject({ maximum: 5, limit: 5, paused: false });
-  for (const limit of [5.01, -1, 0.001]) expect((await change({ limit })).status).toBe(400);
+  expect(await usage()).toMatchObject({ maximum: 20, limit: 20, paused: false });
+  for (const limit of [20.01, -1, 0.001]) expect((await change({ limit })).status).toBe(400);
   expect((await change({ paused: true }, { "X-Primer-Dev-User": "neighbor@example.com" })).status).toBe(403);
   expect((await change({ paused: true, limit: 2 })).status).toBe(400);
   expect((await change({ limit: 1.23 })).status).toBe(200);
@@ -158,7 +158,9 @@ it("bounds concurrent narration starts, even across client timezones, with a sin
   run.mockImplementation(async () => new ArrayBuffer(4));
   const results = await Promise.all(
     Array.from({ length: 12 }, (_, i) =>
-      narrate({ "X-Client-Timezone": i % 2 ? "Pacific/Kiritimati" : "Pacific/Honolulu" }),
+      call("/audio/flight?level=simple", undefined, "GET", {
+        "X-Client-Timezone": i % 2 ? "Pacific/Kiritimati" : "Pacific/Honolulu",
+      }),
     ),
   );
   expect(results.filter((r) => r.status === 200)).toHaveLength(10);

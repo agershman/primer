@@ -17,9 +17,9 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
   const { search } = useLocation();
   const noteId = new URLSearchParams(search).get("note");
   const note = state.notes.find((n) => n.id === noteId);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(new URLSearchParams(search).get("topic")?.slice(0, 310) ?? "");
   const [result, setResult] = useState(false);
-  const { busy, error, setError, research } = useResearch(open);
+  const { busy, error, setError, research } = useResearch();
   if (noteId !== null && (!note || state.audience === "young" || !canResearch || note.text.length < 80))
     return (
       <main className="measure">
@@ -78,8 +78,8 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
           )}
         </form>
         {!typed && (
-          <Link className="action browse" to="/trails">
-            Explore the collection <ArrowRight />
+          <Link className="action browse" to="/collection">
+            Explore the illustrated collection <ArrowRight />
           </Link>
         )}
         {result && (
@@ -100,7 +100,7 @@ export function Ask({ state, lessons, canResearch, open, surprise }: AskProps) {
                 <small>
                   {note
                     ? "Cloudflare AI will use this passage and your question. No web lookup. A copy of the passage stays with the lesson."
-                    : "For public questions only. Cloudflare AI reads your question and looks up related article titles on Wikipedia."}
+                    : "For public questions only. Cloudflare AI reads your question and looks up public references and research."}
                 </small>
                 <button
                   type="button"

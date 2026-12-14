@@ -1,17 +1,29 @@
-import { ArrowLeft, Bookmark, ExternalLink } from "lucide-react";
+import { ArrowLeft, Bookmark } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { proseWords } from "../../shared/learning";
 import type { Lesson, Shelf } from "../../shared/reading";
-
-import { Art, Preview } from "./Illustration";
+import { LessonArt, Preview } from "./Illustration";
 import { Listen } from "./Listen";
+import { Prose, ReferencesList } from "./Prose";
 import { levels } from "./preferences";
 import { Recall } from "./Recall";
+import { useResearch } from "./useResearch";
 import type { Update } from "./useShelf";
 
-type Props = { canManage: boolean; lesson: Lesson; state: Shelf; update: Update; today: string };
-export function Article({ canManage, lesson: l, state, update, today, next }: Props & { next?: Lesson }) {
-  const [level, setLevel] = useState(state.level);
+type Props = { canResearch: boolean; canManage: boolean; lesson: Lesson; state: Shelf; update: Update; today: string };
+export function Article({ canResearch, canManage, lesson: l, state, update, today, next }: Props & { next?: Lesson }) {
+  const { hash } = useLocation();
+  const [level, setLevel] = useState<Shelf["level"]>(l.generated ? "regular" : state.level);
+  const run = useResearch();
+  const [expanded, expand] = useState(hash === "#deeper");
+  useEffect(() => {
+    if (hash === "#deeper" && l.dive) {
+      expand(true);
+      requestAnimationFrame(() => document.getElementById("deeper")?.scrollIntoView());
+    }
+  }, [hash, l.dive]);
+  const deeper = expanded && !!l.dive;
   const saved = state.saved.includes(l.id);
   const followed = state.interests.includes(l.trail);
   const muted = state.muted.includes(l.id);
@@ -24,7 +36,7 @@ export function Article({ canManage, lesson: l, state, update, today, next }: Pr
         <Link to="/">
           <ArrowLeft /> Today
         </Link>
-        <Listen lesson={l} level={level} />
+        <Listen lesson={l} level={deeper ? "deep" : level} />
         <button
           type="button"
           aria-pressed={saved}
@@ -36,18 +48,20 @@ export function Article({ canManage, lesson: l, state, update, today, next }: Pr
       </div>
       <section>
         <div className="eyebrow">
-          {l.trail} {l.generated ? " · AI assisted" : ""}
+          {l.trail} {l.generated ? " · " + Math.max(1, Math.ceil(proseWords(l.body) / 200)) + " min read" : ""}
         </div>
         <h1>{l.title}</h1>
         <p className="lead">{l.intro}</p>
-        <Art index={l.art} />
-        <div className="choice">
-          {levels.map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setLevel(id)} aria-pressed={level === id}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <LessonArt lesson={l} />
+        {!l.generated && (
+          <div className="choice">
+            {levels.map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setLevel(id)} aria-pressed={level === id}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {l.generated && (
           <small>
             AI drafted this lesson on {l.date} and checked it against{" "}
@@ -55,17 +69,23 @@ export function Article({ canManage, lesson: l, state, update, today, next }: Pr
             mistakes.
           </small>
         )}
-        <div className="prose">
-          {(level === "simple" ? l.simple : l.body).split(/\n+/).map((t) => (
-            <p key={t}>{t}</p>
-          ))}
-          {level === "deep" && (
-            <>
-              <h3>A closer look</h3>
-              <p>{l.deep}</p>
-            </>
-          )}
-        </div>
+        <Prose
+          body={level === "simple" ? l.simple : l.body}
+          sources={l.sources}
+          diagram={level === "simple" ? undefined : l.diagram}
+        />
+        {level === "deep" && !l.generated && (
+          <>
+            <h3>A closer look</h3>
+            <p>{l.deep}</p>
+          </>
+        )}
+        {l.generated && l.simple && (
+          <details>
+            <summary>In simpler terms</summary>
+            <p>{l.simple}</p>
+          </details>
+        )}
         <div className="experiment">
           <span className="eyebrow">Try this</span>
           <p>{l.tryIt}</p>
@@ -76,15 +96,56 @@ export function Article({ canManage, lesson: l, state, update, today, next }: Pr
             {l.passage ? "Your passage" : l.sources.length + (l.sources.length === 1 ? " source" : " sources")}
           </summary>
           {l.passage && <blockquote>{l.passage}</blockquote>}
-          {l.sources.map((s) => (
-            <a className="source" key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
-              {s.label}
-              <ExternalLink />
-            </a>
-          ))}
+          <ReferencesList sources={l.sources} />
           {l.origin && <p>From your question “{l.origin}”</p>}
         </details>
       </section>
+      {l.generated && (
+        <section id="deeper" className="deeper">
+          <span className="eyebrow">Further reading</span>
+          {l.dive ? (
+            <>
+              <h2>{l.dive.title}</h2>
+              <button type="button" className="under" aria-expanded={deeper} onClick={() => expand(!expanded)}>
+                {deeper
+                  ? "Collapse deep dive"
+                  : "Read deep dive · " + Math.ceil(proseWords(l.dive.body) / 200) + " min"}
+              </button>
+              {deeper && (
+                <>
+                  <Prose {...l.dive} />
+                  <details>
+                    <summary>Sources for this deep dive</summary>
+                    {l.passage && <blockquote>{l.passage}</blockquote>}
+                    <ReferencesList sources={l.dive.sources} />
+                  </details>
+                </>
+              )}
+            </>
+          ) : canResearch ? (
+            <>
+              <p>Commission a longer article on this subject. It stays here for you to revisit.</p>
+              <button
+                type="button"
+                className="action"
+                disabled={run.busy}
+                onClick={() => run.research({ lessonId: l.id })}
+              >
+                Go deeper
+              </button>
+              {run.error && <p role="alert">{run.error}</p>}
+            </>
+          ) : (
+            <p>Enable research in Your world to go deeper.</p>
+          )}
+          {l.followUp && !l.passage && (
+            <Link className="related-question" to={"/ask?topic=" + encodeURIComponent(l.followUp)}>
+              <span className="eyebrow">Explore a related idea</span>
+              {l.followUp}
+            </Link>
+          )}
+        </section>
+      )}
       <Recall lesson={l} state={state} update={update} today={today} />
       <section>
         <div className="spread">

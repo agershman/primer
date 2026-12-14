@@ -124,3 +124,24 @@ export async function clearGeneratedLessons(db: D1Database, userId: string, revi
   ]);
   return write.meta.changes ? { revision: revision + 1, state: next } : null;
 }
+
+// A companion belongs to its parent. A concurrent clear must not recreate it.
+export async function publishDive(
+  db: D1Database,
+  userId: string,
+  requestId: string,
+  parent: string,
+  dive: NonNullable<Lesson["dive"]>,
+) {
+  const [result] = await db.batch([
+    db
+      .prepare(
+        "UPDATE reading_lessons SET lesson=json_set(lesson,'$.dive',json(?)) WHERE user_id=? AND id=? AND json_extract(lesson,'$.dive') IS NULL",
+      )
+      .bind(JSON.stringify(dive), userId, parent),
+    db.prepare("UPDATE reading_requests SET status='ready' WHERE user_id=? AND id=?").bind(userId, requestId),
+  ]);
+  const saved = await readLesson(db, userId, parent);
+  if (!result.success || !saved?.dive) throw Error("Lesson removed");
+  return saved;
+}
